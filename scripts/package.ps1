@@ -4,7 +4,8 @@
 #   pwsh scripts/package.ps1                          # zips for 5.5 5.6 5.7 5.8
 #   pwsh scripts/package.ps1 -Versions 5.5,5.7 -Build # also runs RunUAT BuildPlugin on each unpacked zip
 #
-# The repository .uplugin never lists ReprologMCP. It is added here for 5.8 and later only.
+# The repository .uplugin never lists ReprologMCP. It is added here for 5.8 and later only,
+# and only when Source/ReprologMCP exists.
 [CmdletBinding()]
 param(
 	[string[]]$Versions = @('5.5', '5.6', '5.7', '5.8'),
@@ -30,7 +31,7 @@ $Versions = @($Versions -split ',' | ForEach-Object Trim | Where-Object { $_ })
 
 foreach ($v in $Versions) {
 	if ($v -notmatch '^5\.\d+$') { throw "Bad version '$v'. Use the form 5.5." }
-	$withMcp = [version]$v -ge [version]'5.8'
+	$withMcp = [version]$v -ge [version]'5.8' -and (Test-Path (Join-Path $PluginDir "Source/$McpModule"))
 
 	$work = Join-Path $OutDir "stage/$v"
 	if (Test-Path $work) { Remove-Item $work -Recurse -Force }
@@ -41,11 +42,6 @@ foreach ($v in $Versions) {
 	$json['Installed'] = $false
 	if (@($json['Modules'] | Where-Object { $_['Name'] -eq $McpModule }).Count) { throw "$McpModule must not be listed in the repository .uplugin." }
 	if ($withMcp) {
-		if (-not (Test-Path (Join-Path $PluginDir "Source/$McpModule"))) {
-			Write-Warning "${v}: Source/$McpModule does not exist; zip skipped."
-			$failed += $v
-			continue
-		}
 		# PostEngineInit: in an earlier phase the registry subsystem does not exist and registration fails.
 		$json['Modules'] = @($json['Modules']) + [ordered]@{ Name = $McpModule; Type = 'Editor'; LoadingPhase = 'PostEngineInit'; PlatformAllowList = @('Win64') }
 		$json['Plugins'] = @($json['Plugins'] | Where-Object { $_ }) + [ordered]@{ Name = 'ToolsetRegistry'; Enabled = $true }
