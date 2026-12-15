@@ -3,7 +3,7 @@
 Reprolog(게임 QA 버그 리포트 데스크톱 앱, STUDIO3F)의 언리얼 엔진 플러그인.
 호스트 프로젝트는 `ReprologHost/`(UE 5.5 C++), 플러그인은 `ReprologHost/Plugins/Reprolog/`.
 
-**공개 레포다.** 비밀값, 개인 경로, 내부 문서 원문을 커밋하지 않는다.
+**공개 레포다.** 비밀값, 개인 경로, 내부 문서 원문을 커밋하지 않는다. 아래 "공개 전 검사"는 어기면 안 되는 규칙이다.
 
 ## 범위
 
@@ -31,7 +31,13 @@ Shipping 빌드에는 코드가 없어야 한다.
 
 - Fab에는 엔진 버전마다 zip을 따로 올린다. 소스는 하나이고 `scripts/package.ps1`이 버전별 zip 넷을 만든다.
 - 스크립트가 `.uplugin`의 `EngineVersion`을 채운다. ReprologMCP와 ToolsetRegistry 의존은 5.8 zip에만 넣는다.
-- zip에 Binaries, Intermediate, LICENSE 등 별도 라이선스 파일을 넣지 않는다(Fab은 Fab EULA로 배포, MIT는 GitHub에만).
+- zip에 Binaries, Intermediate, LICENSE, NOTICE 등 별도 라이선스 파일을 넣지 않는다(저작권자 STUDIO3F가 Fab EULA로 따로 배포, Apache 2.0은 GitHub에만).
+
+## 라이선스·상표
+
+- 레포는 Apache License 2.0(`LICENSE`), 고지는 `NOTICE`. "Reprolog" 이름·로고는 상표이고 라이선스로 허락하지 않는다(§6).
+- 새 소스 파일 머리: `// Copyright 2026 STUDIO3F. Licensed under the Apache License, Version 2.0.` 엔진 템플릿이 넣는 `Copyright Epic Games` 줄은 남기지 않는다(`DefaultGame.ini`의 `CopyrightNotice`로 새 파일에 자동).
+- 바깥 사람의 코드 PR은 병합하지 않는다(기여 동의 절차 전). 병합하면 Fab zip에도 그 고지를 지켜야 해서 Fab 배포 전제가 깨진다.
 
 ## 입력
 
@@ -69,3 +75,14 @@ Shipping 빌드에는 코드가 없어야 한다.
 - 태스크 하나씩. 스파이크 결과는 `docs/spikes/`에 적는다.
 - 빌드로 확인한 것만 "됐다"고 말한다. 못 돌린 확인은 못 돌렸다고 적는다.
 - 커밋은 Conventional Commits(`feat:`, `fix:`, `chore:`, `docs:`).
+
+## 공개 전 검사 (어기면 안 되는 규칙)
+
+첫 push 전, 모든 push 전, Fab zip을 만들 때마다 돌린다. 하나라도 걸리면 멈추고 사람에게 보여 준다. 사람 실수를 거르는 것이 목적이다.
+
+- (a) 비밀값: `gitleaks detect --source . --log-opts="--all"`(작업 트리와 git 기록 전체)와 `gitleaks dir <zip을 푼 폴더>`.
+- (b) 내부 정보 grep: Reprolog 서버 호스트(`reprolog.app`의 하위 도메인, `workers.dev`), 토큰 모양 문자열, `.env`·`.dev.vars`, 서비스 이름(Cloudflare, Paddle, Resend, wrangler), 기획·핸드오프 경로(`project-docs`, `handoff`, `/mnt/`), 개인 경로(`C:\Users\`), 이메일 주소. 한글은 이 CLAUDE.md와 `docs/spikes/` 밖(소스·설정·README·Fab 문서)에서 나오면 걸린다.
+- (c) 엔진 소스: Epic 엔진 소스를 통째로 옮긴 파일, `Engine/Source` 경로, `Copyright Epic Games` 머리말이 없어야 한다.
+- (d) 커밋 작성자 이메일이 GitHub noreply 주소인지(`git log --format=%ae`). 개인 메일이면 멈춘다.
+- (e) 결과(명령, 걸린 것 없음 또는 걸린 것과 처리)를 push 보고·PR 설명에 적는다. 돌리지 못한 검사는 못 돌렸다고 적는다.
+- 로컬은 pre-push 훅(`scripts/prepush-check.ps1`)으로 두고 `--no-verify`는 쓰지 않는다. GitHub Actions `publish-gate`가 push·PR마다 (a)·(c)를 한 번 더 돌린다.
