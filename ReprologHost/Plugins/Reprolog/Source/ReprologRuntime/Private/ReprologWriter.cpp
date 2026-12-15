@@ -81,9 +81,9 @@ namespace
 
 FReprologWriter::FReprologWriter(const FReprologWriterConfig& InConfig, const FString& InSessionJson)
 	: Config(InConfig)
-	, SessionJson(InSessionJson)
 	, SegmentPrefix(InConfig.Directory / FString::Printf(TEXT("seg-%u-"), FPlatformProcess::GetCurrentProcessId()))
 	, ProcessId(FPlatformProcess::GetCurrentProcessId())
+	, SessionJson(InSessionJson)
 {
 	Buffer.SetNumUninitialized(WriteBufferBytes);
 	WakeEvent = FPlatformProcess::GetSynchEventFromPool(false);
@@ -98,6 +98,16 @@ FReprologWriter::~FReprologWriter()
 		delete Thread;
 	}
 	FPlatformProcess::ReturnSynchEventToPool(WakeEvent);
+}
+
+void FReprologWriter::SetSession(const FString& InSessionJson)
+{
+	FScopeLock Lock(&PendingLock);
+	if (SessionJson != InSessionJson)
+	{
+		SessionJson = InSessionJson;
+		bSessionWritten = false;
+	}
 }
 
 void FReprologWriter::AddEvent(EReprologEventKind Kind, TFunctionRef<void(FReprologJsonWriter&)> WriteFields)
@@ -142,7 +152,12 @@ uint32 FReprologWriter::Run()
 		PollListening(Now);
 		if (IsListening() && !bSessionWritten)
 		{
-			bSessionWritten = WriteSession();
+			// Set first: SetSession may clear it again during the write.
+			bSessionWritten = true;
+			if (!WriteSession())
+			{
+				bSessionWritten = false;
+			}
 		}
 		WritePendingEvents(Now);
 		if (Now >= NextCleanup)
@@ -205,10 +220,15 @@ void FReprologWriter::PollListening(uint64 Now)
 
 bool FReprologWriter::WriteSession()
 {
+	FString Content;
+	{
+		FScopeLock Lock(&PendingLock);
+		Content = SessionJson;
+	}
 	const FString Path = Config.Directory / FString::Printf(TEXT("session-%u.json"), ProcessId);
 	const FString TempPath = Path + TEXT(".tmp");
 	// IFileManager::Move deletes the destination first. This call replaces it in one step.
-	return FFileHelper::SaveStringToFile(SessionJson, *TempPath, FFileHelper::EEncodingOptions::ForceUTF8WithoutBOM)
+	return FFileHelper::SaveStringToFile(Content, *TempPath, FFileHelper::EEncodingOptions::ForceUTF8WithoutBOM)
 		&& ::MoveFileExW(*TempPath, *Path, MOVEFILE_REPLACE_EXISTING) != 0;
 }
 

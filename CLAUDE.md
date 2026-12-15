@@ -57,6 +57,10 @@ Event/Context를 일반 `BlueprintCallable` 함수로 만들지 않는다. `Deve
 - `session-<pid>.json`: `format_v` 1, `plugin{name,version}`, `engine`, `project{name,id}`, `pid`, `qpc_freq`, `build`, `pie`, `features`, `cvars`. 임시 파일에 쓴 뒤 이름을 바꿔 교체한다.
 - `seg-<pid>-<n>.jsonl`: 한 줄에 한 이벤트, 5초마다 새 파일, 180초보다 오래된 것은 지운다.
 - 줄 공통 필드: `q`(QPC 틱), `seq`, `kind`(`input` | `engine` | `sample`).
+- `engine` 줄은 `type`으로 나눈다. 맵 이름은 PIE 접두사를 뺀 패키지 경로, PIE에서는 `pie_instance`가 붙는다.
+  - `map_start`, `map_end`, `map_current`: `map`, `net_mode`, `streamed_levels`(개수). `map_current`는 앱이 나타났을 때 이미 열려 있던 맵이다.
+  - `level_added`, `level_removed`, `level_current`: `map`, `level`. `level_removed` 없이 `map_end`가 올 수 있으므로, `map_end`면 그 맵의 레벨은 모두 닫힌 것으로 읽는다.
+- `build`는 빌드 구성(`Development` 등), `pie`는 PIE 월드가 있는 동안만 true. `cvars`는 맵이 바뀌거나 앱이 나타날 때 다시 읽는다.
 - 쓰기는 백그라운드 스레드에서 250ms마다 묶어서 한다. 크래시 때는 `FCoreDelegates::OnHandleSystemError`에서 동기로 내려쓴다.
 
 ## 앱 없이도 동작하는 기능

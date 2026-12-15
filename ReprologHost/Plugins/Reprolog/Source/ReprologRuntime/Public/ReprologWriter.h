@@ -49,6 +49,9 @@ public:
 	/** True while the app is listening. */
 	bool IsListening() const { return bListening.load(std::memory_order_relaxed); }
 
+	/** Replaces the content of the session file. Callable from any thread. */
+	void SetSession(const FString& InSessionJson);
+
 	/**
 	 * Queues one event line. Callable from any thread. WriteFields adds the fields that follow q, seq and kind,
 	 * and is not called when the app is not listening.
@@ -82,14 +85,15 @@ private:
 	void DeleteOldSegments();
 
 	const FReprologWriterConfig Config;
-	const FString SessionJson;
 	const FString SegmentPrefix;
 	const uint32 ProcessId;
 
 	FCriticalSection PendingLock;
 	TArray<FPendingEvent> Pending;
+	FString SessionJson;
 
 	std::atomic<bool> bListening{ false };
+	std::atomic<bool> bSessionWritten{ false };
 	std::atomic<bool> bStopping{ false };
 	std::atomic<bool> bCrashed{ false };
 	FEvent* WakeEvent = nullptr;
@@ -106,5 +110,4 @@ private:
 	int64 ListeningUpdatedCycles = 0;
 	uint64 NextSequence = 0;
 	int32 NextSegmentIndex = 0;
-	bool bSessionWritten = false;
 };
