@@ -25,7 +25,7 @@ public:
 
 	/** Key that saves a bug bookmark while the game is running. */
 	UPROPERTY(Config, EditAnywhere, Category = "Bug Bookmarks")
-	FKey BookmarkKey = EKeys::F9;
+	FKey BookmarkKey = EKeys::F6;
 
 	/** Log when a controller possesses or unpossesses a pawn. */
 	UPROPERTY(Config, EditAnywhere, Category = "Event Log")

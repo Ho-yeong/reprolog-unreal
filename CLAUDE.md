@@ -61,7 +61,7 @@ Event/Context를 일반 `BlueprintCallable` 함수로 만들지 않는다. `Deve
 
 ## 앱 없이도 동작하는 기능
 
-- 버그 북마크: 게임 안 키(기본 F9, 바꿀 수 있음) → `Saved/Reprolog/Bookmarks`에 맵, 위치, 게임 시간, 스크린샷, 메모. 에디터 목록에서 그 자리로 이동.
+- 버그 북마크: 게임 안 키(기본 F6, 바꿀 수 있음. F9는 엔진 스크린샷 키라 쓰지 않는다) → `Saved/Reprolog/Bookmarks`에 맵, 위치, 게임 시간, 스크린샷, 메모. 에디터 목록에서 그 자리로 이동.
 - 자동 기록: `LogReprolog` 줄. 빙의, 사망, 데미지, 맵 이동, 위젯, 저장/불러오기, GC, 히치.
 - BugItGo 줄을 붙여 넣으면 그 자리에서 PIE 시작.
 
