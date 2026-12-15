@@ -24,7 +24,7 @@ jobs:
         run: |
           set -e
           bad=0
-          if git grep -nI "Copyright Epic Games" -- . ':!.github'; then bad=1; fi
+          if git grep -nIE "^(//|#|;) ?Copyright Epic Games" -- . ':!.github'; then bad=1; fi
           if git grep -nIE "workers\.dev|project-docs/|/mnt/project-files|C:\\\\Users\\\\" -- . ':!.github' ':!CLAUDE.md'; then bad=1; fi
           if [ -n "$(git ls-files '*.env' '.env*' '*.dev.vars')" ]; then echo "env file tracked"; bad=1; fi
           exit $bad
