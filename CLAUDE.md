@@ -17,10 +17,13 @@ Reprolog(게임 QA 버그 리포트 데스크톱 앱, STUDIO3F)의 언리얼 엔
 | 모듈 | Type | 비고 |
 |---|---|---|
 | ReprologRuntime | Runtime | `.uplugin`에 `"TargetConfigurationDenyList": ["Shipping"]` |
+| ReprologNodes | UncookedOnly | Event/Context 노드(K2Node) |
 | ReprologEditor | Editor | |
-| ReprologMCP | Editor | UE 5.8 zip에만 |
+| ReprologMCP | Editor | UE 5.8 zip에만. LoadingPhase는 PostEngineInit. 레포 `.uplugin`에는 적지 않는다(`package.ps1`이 추가) |
 
 Shipping 빌드에는 코드가 없어야 한다.
+
+Event/Context를 일반 `BlueprintCallable` 함수로 만들지 않는다. `DevelopmentOnly`를 붙여도 Shipping에서 크래시한다(`docs/spikes/S2-input.md`). 커스텀 K2Node로 만들고, 쿡할 때 기본은 제거, 프로젝트 설정을 켜면 엔진 콘솔 명령 호출로 펼친다. 노드에 출력 데이터 핀을 두지 않는다.
 
 ## 버전
 
@@ -83,6 +86,6 @@ Shipping 빌드에는 코드가 없어야 한다.
 - (a) 비밀값: `gitleaks detect --source . --log-opts="--all"`(작업 트리와 git 기록 전체)와 `gitleaks dir <zip을 푼 폴더>`.
 - (b) 내부 정보 grep: Reprolog 서버 호스트(`reprolog.app`의 하위 도메인, `workers.dev`), 토큰 모양 문자열, `.env`·`.dev.vars`, 서비스 이름(Cloudflare, Paddle, Resend, wrangler), 기획·핸드오프 경로(`project-docs`, `handoff`, `/mnt/`), 개인 경로(`C:\Users\`), 이메일 주소. 한글은 이 CLAUDE.md와 `docs/spikes/` 밖(소스·설정·README·Fab 문서)에서 나오면 걸린다.
 - (c) 엔진 소스: Epic 엔진 소스를 통째로 옮긴 파일, `Engine/Source` 경로, `Copyright Epic Games` 머리말이 없어야 한다.
-- (d) 커밋 작성자 이메일이 GitHub noreply 주소인지(`git log --format=%ae`). 개인 메일이면 멈춘다.
+- (d) 커밋 작성자 이메일이 GitHub noreply 주소인지(`git log --format=%ae`). 개인 메일이면 멈춘다. 규칙이 생기기 전에 공개된 커밋 3개(`7e64f8c`, `629ff3c`, `cb1abe3`)만 예외다.
 - (e) 결과(명령, 걸린 것 없음 또는 걸린 것과 처리)를 push 보고·PR 설명에 적는다. 돌리지 못한 검사는 못 돌렸다고 적는다.
-- 로컬은 pre-push 훅(`scripts/prepush-check.ps1`)으로 두고 `--no-verify`는 쓰지 않는다. GitHub Actions `publish-gate`가 push·PR마다 (a)·(c)를 한 번 더 돌린다.
+- 로컬은 pre-push 훅(`scripts/prepush-check.ps1`, 클론마다 `-Install` 한 번)으로 두고 `--no-verify`는 쓰지 않는다. GitHub Actions `publish-gate`가 push·PR마다 (a)·(c)를 한 번 더 돌린다.
