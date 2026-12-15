@@ -11,7 +11,6 @@
 
 class FEvent;
 class FRunnableThread;
-class IFileHandle;
 
 using FReprologJsonWriter = TJsonWriter<TCHAR, TCondensedJsonPrintPolicy<TCHAR>>;
 
@@ -56,6 +55,12 @@ public:
 	 */
 	void AddEvent(EReprologEventKind Kind, TFunctionRef<void(FReprologJsonWriter&)> WriteFields);
 
+	/**
+	 * Writes the queued events on the calling thread and ends writing for good. Called while the process is crashing:
+	 * does not use the engine allocator, and gives up after a short wait when another thread holds a lock.
+	 */
+	void FlushOnCrash();
+
 	virtual uint32 Run() override;
 	virtual void Stop() override;
 
@@ -70,10 +75,15 @@ private:
 	void PollListening(uint64 Now);
 	bool WriteSession();
 	void WritePendingEvents(uint64 Now);
+	bool OpenSegment(uint64 Now);
+	void CloseSegment();
+	bool WriteEvents(const TArray<FPendingEvent>& Events);
+	bool WriteBuffer();
 	void DeleteOldSegments();
 
 	const FReprologWriterConfig Config;
 	const FString SessionJson;
+	const FString SegmentPrefix;
 	const uint32 ProcessId;
 
 	FCriticalSection PendingLock;
@@ -81,11 +91,15 @@ private:
 
 	std::atomic<bool> bListening{ false };
 	std::atomic<bool> bStopping{ false };
+	std::atomic<bool> bCrashed{ false };
 	FEvent* WakeEvent = nullptr;
 	FRunnableThread* Thread = nullptr;
 
-	// Used on the writer thread only.
-	TUniquePtr<IFileHandle> Segment;
+	// Guards the members below. Held by the writer thread during a pass, and by FlushOnCrash.
+	FCriticalSection FileLock;
+	void* Segment = nullptr;
+	TArray<ANSICHAR> Buffer;
+	int32 BufferUsed = 0;
 	uint64 SegmentStart = 0;
 	uint64 NextPoll = 0;
 	uint64 NextCleanup = 0;

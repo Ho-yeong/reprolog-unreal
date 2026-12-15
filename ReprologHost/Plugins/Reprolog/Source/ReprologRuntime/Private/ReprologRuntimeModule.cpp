@@ -5,6 +5,7 @@
 #include "HAL/PlatformTime.h"
 #include "Interfaces/IPluginManager.h"
 #include "Misc/App.h"
+#include "Misc/CoreDelegates.h"
 #include "Misc/EngineVersion.h"
 #include "Misc/Paths.h"
 #include "Modules/ModuleManager.h"
@@ -60,12 +61,17 @@ public:
 		FReprologWriterConfig Config;
 		Config.Directory = FPaths::ConvertRelativePathToFull(FPaths::ProjectSavedDir() / TEXT("Reprolog"));
 		GReprologWriter = MakeUnique<FReprologWriter>(Config, BuildSessionJson());
+		CrashHandle = FCoreDelegates::OnHandleSystemError.AddRaw(GReprologWriter.Get(), &FReprologWriter::FlushOnCrash);
 	}
 
 	virtual void ShutdownModule() override
 	{
+		FCoreDelegates::OnHandleSystemError.Remove(CrashHandle);
 		GReprologWriter.Reset();
 	}
+
+private:
+	FDelegateHandle CrashHandle;
 };
 
 IMPLEMENT_MODULE(FReprologRuntimeModule, ReprologRuntime)

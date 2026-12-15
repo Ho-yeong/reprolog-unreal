@@ -21,18 +21,37 @@
 
 namespace
 {
+	constexpr int32 WriteBufferBytes = 64 * 1024;
+	constexpr int32 MaxEventBytes = 16 * 1024;
+	constexpr double CrashLockWaitSeconds = 0.25;
+
+	// Waits a limited time: the owner may be the thread that crashed.
+	bool TryLockFor(FCriticalSection& Lock, double Seconds)
+	{
+		const double End = FPlatformTime::Seconds() + Seconds;
+		while (!Lock.TryLock())
+		{
+			if (FPlatformTime::Seconds() >= End)
+			{
+				return false;
+			}
+			FPlatformProcess::SleepNoStats(0.001f);
+		}
+		return true;
+	}
+
 	uint64 SecondsToCycles(double Seconds)
 	{
 		return static_cast<uint64>(Seconds / FPlatformTime::GetSecondsPerCycle64());
 	}
 
-	const TCHAR* KindToString(EReprologEventKind Kind)
+	const ANSICHAR* KindToString(EReprologEventKind Kind)
 	{
 		switch (Kind)
 		{
-		case EReprologEventKind::Input: return TEXT("input");
-		case EReprologEventKind::Sample: return TEXT("sample");
-		default: return TEXT("engine");
+		case EReprologEventKind::Input: return "input";
+		case EReprologEventKind::Sample: return "sample";
+		default: return "engine";
 		}
 	}
 
@@ -63,8 +82,10 @@ namespace
 FReprologWriter::FReprologWriter(const FReprologWriterConfig& InConfig, const FString& InSessionJson)
 	: Config(InConfig)
 	, SessionJson(InSessionJson)
+	, SegmentPrefix(InConfig.Directory / FString::Printf(TEXT("seg-%u-"), FPlatformProcess::GetCurrentProcessId()))
 	, ProcessId(FPlatformProcess::GetCurrentProcessId())
 {
+	Buffer.SetNumUninitialized(WriteBufferBytes);
 	WakeEvent = FPlatformProcess::GetSynchEventFromPool(false);
 	Thread = FRunnableThread::Create(this, TEXT("ReprologWriter"), 0, TPri_BelowNormal);
 }
@@ -95,6 +116,13 @@ void FReprologWriter::AddEvent(EReprologEventKind Kind, TFunctionRef<void(FRepro
 	Json->WriteObjectEnd();
 	Json->Close();
 
+	// UTF-8 needs at most three bytes for each UTF-16 unit.
+	if (Event.Json.Len() * 3 > MaxEventBytes)
+	{
+		UE_LOG(LogReprolog, Warning, TEXT("An event of %d characters is too long and was not written."), Event.Json.Len());
+		return;
+	}
+
 	FScopeLock Lock(&PendingLock);
 	Pending.Add(MoveTemp(Event));
 }
@@ -105,6 +133,11 @@ uint32 FReprologWriter::Run()
 	{
 		// Read before the work, so that events queued before Stop are written by the last pass.
 		const bool bLastPass = bStopping.load();
+		FScopeLock Lock(&FileLock);
+		if (bCrashed.load())
+		{
+			return 0;
+		}
 		const uint64 Now = FPlatformTime::Cycles64();
 		PollListening(Now);
 		if (IsListening() && !bSessionWritten)
@@ -119,13 +152,13 @@ uint32 FReprologWriter::Run()
 		}
 		if (bLastPass)
 		{
-			break;
+			CloseSegment();
+			bListening = false;
+			return 0;
 		}
+		Lock.Unlock();
 		WakeEvent->Wait(Config.FlushIntervalMs);
 	}
-	Segment.Reset();
-	bListening = false;
-	return 0;
 }
 
 void FReprologWriter::Stop()
@@ -179,6 +212,29 @@ bool FReprologWriter::WriteSession()
 		&& ::MoveFileExW(*TempPath, *Path, MOVEFILE_REPLACE_EXISTING) != 0;
 }
 
+void FReprologWriter::FlushOnCrash()
+{
+	if (bCrashed.exchange(true))
+	{
+		return;
+	}
+	if (TryLockFor(FileLock, CrashLockWaitSeconds))
+	{
+		if (IsListening() && TryLockFor(PendingLock, CrashLockWaitSeconds))
+		{
+			if (!Pending.IsEmpty() && (Segment || OpenSegment(FPlatformTime::Cycles64())))
+			{
+				WriteEvents(Pending);
+			}
+			// The events stay in the array, because emptying it would use the allocator.
+			PendingLock.Unlock();
+		}
+		CloseSegment();
+		FileLock.Unlock();
+	}
+	bListening = false;
+}
+
 void FReprologWriter::WritePendingEvents(uint64 Now)
 {
 	TArray<FPendingEvent> Events;
@@ -189,44 +245,74 @@ void FReprologWriter::WritePendingEvents(uint64 Now)
 
 	if (Segment && (!IsListening() || Now - SegmentStart >= SecondsToCycles(Config.SegmentSeconds)))
 	{
-		Segment.Reset();
+		CloseSegment();
 	}
 	if (Events.IsEmpty() || !IsListening())
 	{
 		return;
 	}
 
-	if (!Segment)
+	if ((!Segment && !OpenSegment(Now)) || !WriteEvents(Events))
 	{
-		const FString Path = Config.Directory / FString::Printf(TEXT("seg-%u-%d.jsonl"), ProcessId, NextSegmentIndex);
-		Segment.Reset(FPlatformFileManager::Get().GetPlatformFile().OpenWrite(*Path, false, true));
-		if (!Segment)
-		{
-			UE_LOG(LogReprolog, Warning, TEXT("Could not open %s. %d events were not written."), *Path, Events.Num());
-			return;
-		}
-		++NextSegmentIndex;
-		SegmentStart = Now;
+		UE_LOG(LogReprolog, Warning, TEXT("Could not write %d events to %s%d.jsonl."), Events.Num(), *SegmentPrefix, NextSegmentIndex);
+		CloseSegment();
 	}
+}
 
-	FString Lines;
+// The functions below also run while the process is crashing and must not use the engine allocator.
+
+bool FReprologWriter::OpenSegment(uint64 Now)
+{
+	TCHAR Path[1024];
+	if (FCString::Snprintf(Path, UE_ARRAY_COUNT(Path), TEXT("%s%d.jsonl"), *SegmentPrefix, NextSegmentIndex) <= 0)
+	{
+		return false;
+	}
+	const HANDLE File = ::CreateFileW(Path, GENERIC_WRITE, FILE_SHARE_READ | FILE_SHARE_DELETE, nullptr, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
+	if (File == INVALID_HANDLE_VALUE)
+	{
+		return false;
+	}
+	Segment = File;
+	SegmentStart = Now;
+	++NextSegmentIndex;
+	return true;
+}
+
+void FReprologWriter::CloseSegment()
+{
+	if (Segment)
+	{
+		::CloseHandle(Segment);
+		Segment = nullptr;
+	}
+}
+
+bool FReprologWriter::WriteEvents(const TArray<FPendingEvent>& Events)
+{
+	BufferUsed = 0;
 	for (const FPendingEvent& Event : Events)
 	{
-		// Event.Json is an object. Its opening brace is replaced by the common fields.
-		Lines += FString::Printf(TEXT("{\"q\":%llu,\"seq\":%llu,\"kind\":\"%s\""), Event.Cycles, NextSequence++, KindToString(Event.Kind));
-		if (Event.Json.Len() > 2)
+		// Room for the event and for the common fields.
+		if (WriteBufferBytes - BufferUsed < MaxEventBytes + 128 && !WriteBuffer())
 		{
-			Lines += TEXT(",");
+			return false;
 		}
-		Lines += Event.Json.RightChop(1);
-		Lines += TEXT("\n");
+		// Event.Json is an object. Its opening brace is replaced by the common fields.
+		const bool bHasFields = Event.Json.Len() > 2;
+		BufferUsed += FCStringAnsi::Snprintf(Buffer.GetData() + BufferUsed, 128, "{\"q\":%llu,\"seq\":%llu,\"kind\":\"%s\"%s", Event.Cycles, NextSequence++, KindToString(Event.Kind), bHasFields ? "," : "");
+		BufferUsed += ::WideCharToMultiByte(CP_UTF8, 0, *Event.Json + 1, Event.Json.Len() - 1, Buffer.GetData() + BufferUsed, WriteBufferBytes - BufferUsed, nullptr, nullptr);
+		Buffer[BufferUsed++] = '\n';
 	}
-	const FTCHARToUTF8 Utf8(*Lines, Lines.Len());
-	if (!Segment->Write(reinterpret_cast<const uint8*>(Utf8.Get()), Utf8.Length()))
-	{
-		UE_LOG(LogReprolog, Warning, TEXT("Could not write %d events."), Events.Num());
-		Segment.Reset();
-	}
+	return WriteBuffer();
+}
+
+bool FReprologWriter::WriteBuffer()
+{
+	::DWORD BytesWritten = 0;
+	const bool bWritten = BufferUsed == 0 || (::WriteFile(Segment, Buffer.GetData(), BufferUsed, &BytesWritten, nullptr) != 0 && BytesWritten == static_cast<::DWORD>(BufferUsed));
+	BufferUsed = 0;
+	return bWritten;
 }
 
 void FReprologWriter::DeleteOldSegments()

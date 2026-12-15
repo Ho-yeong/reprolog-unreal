@@ -156,4 +156,61 @@ bool FReprologWriterTest::RunTest(const FString& Parameters)
 	return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FReprologWriterCrashTest, "Reprolog.WriterCrashFlush", EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FReprologWriterCrashTest::RunTest(const FString& Parameters)
+{
+	const FString Directory = FPaths::ConvertRelativePathToFull(FPaths::ProjectIntermediateDir() / TEXT("ReprologWriterCrashTest"));
+	IFileManager& Files = IFileManager::Get();
+	Files.DeleteDirectory(*Directory, false, true);
+	Files.MakeDirectory(*Directory, true);
+	WriteListening(Directory, 0.0);
+
+	// The thread does not wake up again during the test, so only FlushOnCrash can write the events.
+	FReprologWriterConfig Config;
+	Config.Directory = Directory;
+	Config.FlushIntervalMs = 60000;
+	FReprologWriter Writer(Config, TEXT("{}"));
+	TestTrue(TEXT("Listening starts"), WaitForListening(Writer, true));
+	FPlatformProcess::Sleep(0.2f);
+
+	// More than one write buffer.
+	constexpr int32 EventCount = 3000;
+	for (int32 Number = 0; Number < EventCount; ++Number)
+	{
+		AddNumber(Writer, Number);
+	}
+	AddExpectedMessagePlain(TEXT("is too long and was not written"), ELogVerbosity::Warning, EAutomationExpectedErrorFlags::Contains, 1);
+	Writer.AddEvent(EReprologEventKind::Engine, [](FReprologJsonWriter& Json) { Json.WriteValue(TEXT("name"), FString::ChrN(20000, TEXT('x'))); });
+
+	const FString SegmentPattern = FString::Printf(TEXT("seg-%u-*.jsonl"), FPlatformProcess::GetCurrentProcessId());
+	TestEqual(TEXT("Nothing is written before the crash"), FindFiles(Directory, *SegmentPattern).Num(), 0);
+	Writer.FlushOnCrash();
+	Writer.FlushOnCrash();
+	TestFalse(TEXT("Writing has ended"), Writer.IsListening());
+
+	const TArray<FString> Segments = FindFiles(Directory, *SegmentPattern);
+	if (TestEqual(TEXT("One segment"), Segments.Num(), 1))
+	{
+		TArray<FString> Lines;
+		FFileHelper::LoadFileToStringArray(Lines, *(Directory / Segments[0]));
+		Lines.Remove(FString());
+		TestEqual(TEXT("All events are written"), Lines.Num(), EventCount);
+		int32 Matching = 0;
+		for (int32 Index = 0; Index < Lines.Num(); ++Index)
+		{
+			TSharedPtr<FJsonObject> Object;
+			if (FJsonSerializer::Deserialize(TJsonReaderFactory<>::Create(Lines[Index]), Object) && Object.IsValid()
+				&& static_cast<int32>(Object->GetNumberField(TEXT("number"))) == Index && static_cast<int32>(Object->GetNumberField(TEXT("seq"))) == Index)
+			{
+				++Matching;
+			}
+		}
+		TestEqual(TEXT("Lines parse and are in order"), Matching, EventCount);
+	}
+
+	Files.DeleteDirectory(*Directory, false, true);
+	return true;
+}
+
 #endif
