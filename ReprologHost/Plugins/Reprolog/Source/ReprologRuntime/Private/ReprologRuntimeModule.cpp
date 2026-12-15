@@ -1,10 +1,13 @@
 // Copyright 2026 STUDIO3F. Licensed under the Apache License, Version 2.0.
 
+#include "GameDelegates.h"
+#include "Interfaces/IPluginManager.h"
 #include "Misc/CoreDelegates.h"
 #include "Misc/Paths.h"
 #include "Modules/ModuleManager.h"
 #include "ReprologInputRecorder.h"
 #include "ReprologLog.h"
+#include "ReprologNodeLibrary.h"
 #include "ReprologSampler.h"
 #include "ReprologSession.h"
 #include "ReprologWorldEvents.h"
@@ -38,10 +41,16 @@ public:
 		WorldEvents = MakeUnique<FReprologWorldEvents>(*GReprologWriter);
 		InputRecorder = MakeUnique<FReprologInputRecorder>(*GReprologWriter);
 		Sampler = MakeUnique<FReprologSampler>(*GReprologWriter);
+		// Context values belong to one play session.
+		EndPlayHandle = FGameDelegates::Get().GetEndPlayMapDelegate().AddStatic(&UReprologNodeLibrary::ClearContexts);
+
+		const TSharedPtr<IPlugin> Plugin = IPluginManager::Get().FindPlugin(TEXT("Reprolog"));
+		UE_LOG(LogReprolog, Display, TEXT("Reprolog %s loaded. Events are written to %s while the Reprolog app is running."), Plugin ? *Plugin->GetDescriptor().VersionName : TEXT(""), *Config.Directory);
 	}
 
 	virtual void ShutdownModule() override
 	{
+		FGameDelegates::Get().GetEndPlayMapDelegate().Remove(EndPlayHandle);
 		InputRecorder.Reset();
 		Sampler.Reset();
 		WorldEvents.Reset();
@@ -54,6 +63,7 @@ private:
 	TUniquePtr<FReprologSampler> Sampler;
 	TUniquePtr<FReprologInputRecorder> InputRecorder;
 	FDelegateHandle CrashHandle;
+	FDelegateHandle EndPlayHandle;
 };
 
 IMPLEMENT_MODULE(FReprologRuntimeModule, ReprologRuntime)

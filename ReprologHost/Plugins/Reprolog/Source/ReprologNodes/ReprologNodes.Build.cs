@@ -8,6 +8,7 @@ public class ReprologNodes : ModuleRules
 	{
 		PCHUsage = PCHUsageMode.UseExplicitOrSharedPCHs;
 
-		PublicDependencyModuleNames.Add("Core");
+		PublicDependencyModuleNames.AddRange(new string[] { "Core", "CoreUObject", "Engine", "BlueprintGraph" });
+		PrivateDependencyModuleNames.AddRange(new string[] { "KismetCompiler", "ReprologRuntime", "UnrealEd" });
 	}
 }

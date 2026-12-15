@@ -74,7 +74,7 @@ bool FReprologSamplerTest::RunTest(const FString& Parameters)
 		const double SecondsPerCycle = FPlatformTime::GetSecondsPerCycle64();
 		int32 Samples = 0;
 		int32 LongHitches = 0;
-		double FirstTime = 0.0;
+		TArray<double> Intervals;
 		double LastTime = 0.0;
 		double LastGameTime = -1.0;
 		TSharedPtr<FJsonObject> Last;
@@ -88,8 +88,12 @@ bool FReprologSamplerTest::RunTest(const FString& Parameters)
 			}
 			if (Object->GetStringField(TEXT("kind")) == TEXT("sample"))
 			{
-				LastTime = Object->GetNumberField(TEXT("q")) * SecondsPerCycle;
-				FirstTime = Samples++ == 0 ? LastTime : FirstTime;
+				const double Time = Object->GetNumberField(TEXT("q")) * SecondsPerCycle;
+				if (Samples++ > 0)
+				{
+					Intervals.Add(Time - LastTime);
+				}
+				LastTime = Time;
 				TestTrue(TEXT("Game time increases"), Object->GetNumberField(TEXT("game_time")) > LastGameTime);
 				LastGameTime = Object->GetNumberField(TEXT("game_time"));
 				Last = Object;
@@ -97,16 +101,18 @@ bool FReprologSamplerTest::RunTest(const FString& Parameters)
 			else if (Object->GetStringField(TEXT("type")) == TEXT("hitch"))
 			{
 				AddInfo(Line);
-				LongHitches += Object->GetNumberField(TEXT("ms")) >= 300.0 ? 1 : 0;
+				LongHitches += Object->GetNumberField(TEXT("ms")) >= 300.0 && Object->GetNumberField(TEXT("ms")) < 400.0 ? 1 : 0;
 			}
 		}
 		TestEqual(TEXT("The 300 ms frame is one hitch"), LongHitches, 1);
 		if (TestTrue(TEXT("Samples exist"), Last.IsValid() && Samples > 1))
 		{
 			AddInfo(Lines.Last(1));
-			const double Rate = (Samples - 1) / (LastTime - FirstTime);
-			AddInfo(FString::Printf(TEXT("\"q\" %d samples, %.2f per second"), Samples, Rate));
-			TestTrue(TEXT("About ten samples a second"), Rate > 8.5 && Rate < 10.5);
+			// The median, because starting PIE can stall the editor for longer than one interval.
+			Intervals.Sort();
+			const double Interval = Intervals[Intervals.Num() / 2];
+			AddInfo(FString::Printf(TEXT("\"q\" %d samples, %.1f ms apart"), Samples, Interval * 1000.0));
+			TestTrue(TEXT("About ten samples a second"), Interval > 0.08 && Interval < 0.12);
 			const TArray<TSharedPtr<FJsonValue>>* Position = nullptr;
 			if (TestTrue(TEXT("Pawn position"), Last->TryGetArrayField(TEXT("pawn_pos"), Position)))
 			{

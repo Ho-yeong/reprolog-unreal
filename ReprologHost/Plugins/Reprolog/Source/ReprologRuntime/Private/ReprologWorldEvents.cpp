@@ -4,6 +4,7 @@
 
 #include "Engine/Engine.h"
 #include "Engine/Level.h"
+#include "ReprologNodeLibrary.h"
 #include "ReprologSession.h"
 #include "ReprologWorldFields.h"
 #include "ReprologWriter.h"
@@ -55,6 +56,7 @@ bool FReprologWorldEvents::Tick(float DeltaSeconds)
 				WriteMap(TEXT("map_current"), *World);
 			}
 		}
+		UReprologNodeLibrary::WriteCurrentContexts(Writer);
 	}
 	bWasListening = bListening;
 	return true;

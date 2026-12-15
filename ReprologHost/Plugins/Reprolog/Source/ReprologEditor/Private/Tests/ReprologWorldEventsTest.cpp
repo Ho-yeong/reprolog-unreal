@@ -79,6 +79,7 @@ bool FReprologWorldEventsTest::RunTest(const FString& Parameters)
 	ADD_LATENT_AUTOMATION_COMMAND(FFunctionLatentCommand(StreamLevel));
 	ADD_LATENT_AUTOMATION_COMMAND(FWaitLatentCommand(1.0f));
 	ADD_LATENT_AUTOMATION_COMMAND(FFunctionLatentCommand([State] { State->Listen(); return true; }));
+	ADD_LATENT_AUTOMATION_COMMAND(FUntilCommand([State] { return State->Writer->IsListening(); }, [this] { AddError(TEXT("The app was not found in time")); return true; }, 10.0f));
 	ADD_LATENT_AUTOMATION_COMMAND(FWaitLatentCommand(1.0f));
 	ADD_LATENT_AUTOMATION_COMMAND(FFunctionLatentCommand([this, State]
 	{

@@ -87,7 +87,8 @@ FReprologWriter::FReprologWriter(const FReprologWriterConfig& InConfig, const FS
 {
 	Buffer.SetNumUninitialized(WriteBufferBytes);
 	WakeEvent = FPlatformProcess::GetSynchEventFromPool(false);
-	Thread = FRunnableThread::Create(this, TEXT("ReprologWriter"), 0, TPri_BelowNormal);
+	// Normal priority: a lower one can wait for seconds while the engine compiles shaders. The thread sleeps most of the time.
+	Thread = FRunnableThread::Create(this, TEXT("ReprologWriter"), 0, TPri_Normal);
 }
 
 FReprologWriter::~FReprologWriter()
