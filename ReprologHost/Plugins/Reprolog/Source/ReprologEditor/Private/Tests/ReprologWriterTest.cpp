@@ -1,0 +1,159 @@
+// Copyright 2026 STUDIO3F. Licensed under the Apache License, Version 2.0.
+
+#include "ReprologWriter.h"
+
+#include "Dom/JsonObject.h"
+#include "HAL/FileManager.h"
+#include "HAL/PlatformProcess.h"
+#include "HAL/PlatformTime.h"
+#include "Misc/AutomationTest.h"
+#include "Misc/FileHelper.h"
+#include "Misc/Paths.h"
+#include "Serialization/JsonSerializer.h"
+
+#if WITH_DEV_AUTOMATION_TESTS
+
+namespace
+{
+	void WriteListening(const FString& Directory, double AgeSeconds)
+	{
+		const int64 Updated = static_cast<int64>(FPlatformTime::Cycles64()) - static_cast<int64>(AgeSeconds / FPlatformTime::GetSecondsPerCycle64());
+		FFileHelper::SaveStringToFile(FString::Printf(TEXT("{\"app_pid\":1,\"updated_qpc\":%lld}"), Updated), *(Directory / TEXT("listening.json")));
+	}
+
+	bool WaitForListening(const FReprologWriter& Writer, bool bExpected)
+	{
+		const double End = FPlatformTime::Seconds() + 5.0;
+		while (Writer.IsListening() != bExpected && FPlatformTime::Seconds() < End)
+		{
+			FPlatformProcess::Sleep(0.01f);
+		}
+		return Writer.IsListening() == bExpected;
+	}
+
+	void AddNumber(FReprologWriter& Writer, int32 Number)
+	{
+		Writer.AddEvent(EReprologEventKind::Engine, [Number](FReprologJsonWriter& Json)
+		{
+			Json.WriteValue(TEXT("name"), TEXT("quote \" and é"));
+			Json.WriteValue(TEXT("number"), Number);
+		});
+	}
+
+	TArray<FString> FindFiles(const FString& Directory, const TCHAR* Pattern)
+	{
+		TArray<FString> Names;
+		IFileManager::Get().FindFiles(Names, *(Directory / Pattern), true, false);
+		return Names;
+	}
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FReprologWriterTest, "Reprolog.Writer", EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FReprologWriterTest::RunTest(const FString& Parameters)
+{
+	const FString Directory = FPaths::ConvertRelativePathToFull(FPaths::ProjectIntermediateDir() / TEXT("ReprologWriterTest"));
+	IFileManager& Files = IFileManager::Get();
+	Files.DeleteDirectory(*Directory, false, true);
+	Files.MakeDirectory(*Directory, true);
+
+	const FString OldSegment = Directory / TEXT("seg-1-0.jsonl");
+	const FString RecentSegment = Directory / TEXT("seg-1-1.jsonl");
+	const FString OtherFile = Directory / TEXT("notes.jsonl");
+	for (const FString& Path : { OldSegment, RecentSegment, OtherFile })
+	{
+		FFileHelper::SaveStringToFile(TEXT("{}\n"), *Path);
+	}
+	Files.SetTimeStamp(*OldSegment, FDateTime::UtcNow() - FTimespan::FromSeconds(200.0));
+	Files.SetTimeStamp(*OtherFile, FDateTime::UtcNow() - FTimespan::FromSeconds(200.0));
+
+	FReprologWriterConfig Config;
+	Config.Directory = Directory;
+	Config.ListeningTimeoutSeconds = 2.0;
+	Config.ListeningPollSeconds = 0.05;
+	Config.SegmentSeconds = 0.5;
+	Config.FlushIntervalMs = 20;
+	const FString SessionName = FString::Printf(TEXT("session-%u.json"), FPlatformProcess::GetCurrentProcessId());
+	const FString SegmentPattern = FString::Printf(TEXT("seg-%u-*.jsonl"), FPlatformProcess::GetCurrentProcessId());
+
+	{
+		FReprologWriter Writer(Config, TEXT("{\"format_v\":1}"));
+
+		// No file, an out of date file, and a file from an earlier boot.
+		for (int32 Case = 0; Case < 3; ++Case)
+		{
+			if (Case > 0)
+			{
+				WriteListening(Directory, Case == 1 ? 60.0 : -60.0);
+			}
+			FPlatformProcess::Sleep(0.3f);
+			AddNumber(Writer, -1);
+			TestFalse(FString::Printf(TEXT("Not listening, case %d"), Case), Writer.IsListening());
+		}
+		FPlatformProcess::Sleep(0.1f);
+		TestFalse(TEXT("No session file before the app listens"), Files.FileExists(*(Directory / SessionName)));
+		TestEqual(TEXT("No segments before the app listens"), FindFiles(Directory, *SegmentPattern).Num(), 0);
+		TestFalse(TEXT("Old segment is deleted"), Files.FileExists(*OldSegment));
+		TestTrue(TEXT("Recent segment is kept"), Files.FileExists(*RecentSegment));
+		TestTrue(TEXT("Other files are kept"), Files.FileExists(*OtherFile));
+
+		WriteListening(Directory, 0.0);
+		TestTrue(TEXT("Listening starts"), WaitForListening(Writer, true));
+		for (int32 Number = 0; Number < 10; ++Number)
+		{
+			AddNumber(Writer, Number);
+			FPlatformProcess::Sleep(0.1f);
+		}
+
+		// The file is not updated any more.
+		TestTrue(TEXT("Listening stops"), WaitForListening(Writer, false));
+		AddNumber(Writer, -1);
+
+		WriteListening(Directory, 0.0);
+		TestTrue(TEXT("Listening starts again"), WaitForListening(Writer, true));
+		AddNumber(Writer, 10);
+		// Destroyed right away: the last event must still be written.
+	}
+
+	FString Session;
+	FFileHelper::LoadFileToString(Session, *(Directory / SessionName));
+	TestEqual(TEXT("Session content"), Session, FString(TEXT("{\"format_v\":1}")));
+	TestEqual(TEXT("No temporary file is left"), FindFiles(Directory, TEXT("*.tmp")).Num(), 0);
+
+	const int32 SegmentCount = FindFiles(Directory, *SegmentPattern).Num();
+	TestTrue(TEXT("Events are split into several segments"), SegmentCount >= 3);
+	int32 Expected = 0;
+	int64 LastCycles = 0;
+	for (int32 Index = 0; Index < SegmentCount; ++Index)
+	{
+		TArray<FString> Lines;
+		const FString Path = Directory / FString::Printf(TEXT("seg-%u-%d.jsonl"), FPlatformProcess::GetCurrentProcessId(), Index);
+		TestTrue(TEXT("Segment numbers have no gaps"), FFileHelper::LoadFileToStringArray(Lines, *Path));
+		for (const FString& Line : Lines)
+		{
+			if (Line.IsEmpty())
+			{
+				continue;
+			}
+			TSharedPtr<FJsonObject> Object;
+			if (!TestTrue(TEXT("Line parses"), FJsonSerializer::Deserialize(TJsonReaderFactory<>::Create(Line), Object) && Object.IsValid()))
+			{
+				continue;
+			}
+			const int64 Cycles = static_cast<int64>(Object->GetNumberField(TEXT("q")));
+			TestTrue(TEXT("q increases"), Cycles > LastCycles);
+			LastCycles = Cycles;
+			TestEqual(TEXT("seq"), static_cast<int32>(Object->GetNumberField(TEXT("seq"))), Expected);
+			TestEqual(TEXT("number"), static_cast<int32>(Object->GetNumberField(TEXT("number"))), Expected);
+			TestEqual(TEXT("kind"), Object->GetStringField(TEXT("kind")), FString(TEXT("engine")));
+			TestEqual(TEXT("Text survives"), Object->GetStringField(TEXT("name")), FString(TEXT("quote \" and é")));
+			++Expected;
+		}
+	}
+	TestEqual(TEXT("All events are written"), Expected, 11);
+
+	Files.DeleteDirectory(*Directory, false, true);
+	return true;
+}
+
+#endif
