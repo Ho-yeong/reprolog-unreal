@@ -7,7 +7,7 @@
 
 namespace ReprologWorld
 {
-	static FString NumberToJson(double Value, int32 Decimals)
+	FString NumberToJson(double Value, int32 Decimals)
 	{
 		return FMath::IsFinite(Value) ? FString::Printf(TEXT("%.*f"), Decimals, Value) : FString(TEXT("null"));
 	}

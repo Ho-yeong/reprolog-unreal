@@ -62,6 +62,7 @@ Event/Context를 일반 `BlueprintCallable` 함수로 만들지 않는다. `Deve
   - `level_added`, `level_removed`, `level_current`: `map`, `level`. `level_removed` 없이 `map_end`가 올 수 있으므로, `map_end`면 그 맵의 레벨은 모두 닫힌 것으로 읽는다.
   - `hitch`: 프레임 시간이 설정값(기본 100ms) 이상일 때. `map`, `frame`, `game_time`, `foreground`, `ms`.
 - `sample` 줄은 게임 월드마다 초당 10번. `map`, `frame`, `game_time`(초), `foreground`, `paused`, `fps`(직전 샘플 이후 평균), `worst_ms`(그 사이 가장 긴 프레임), 이 컴퓨터의 첫 플레이어가 있으면 `pawn_pos`, `pawn_rot`, `cam_pos`, `cam_rot`([pitch, yaw, roll]), `cam_fov`. 위치 단위는 cm.
+- `input` 줄은 설정에 등록한 Input Action만. `action`(패키지 경로), `event`(`started`, `ongoing`, `triggered`, `canceled`, `completed`), `value`(동작 종류에 따라 bool, 숫자, 배열), `map`, `frame`, `player`(로컬 플레이어 번호). 상태가 바뀌면 바로 쓰고, 값만 바뀌면 33ms에 한 번까지만 쓴다. 게임이 다른 입력 컴포넌트로 막은 동작도 기록될 수 있다.
 - `foreground`가 false면 에디터가 프레임을 스스로 낮췄을 수 있다.
 - `build`는 빌드 구성(`Development` 등), `pie`는 PIE 월드가 있는 동안만 true. `cvars`는 맵이 바뀌거나 앱이 나타날 때 다시 읽는다.
 - 쓰기는 백그라운드 스레드에서 250ms마다 묶어서 한다. 크래시 때는 `FCoreDelegates::OnHandleSystemError`에서 동기로 내려쓴다.

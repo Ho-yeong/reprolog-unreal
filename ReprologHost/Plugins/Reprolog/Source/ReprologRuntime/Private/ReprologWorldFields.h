@@ -18,7 +18,8 @@ namespace ReprologWorld
 	/** Writes the fields that name a world: map, and pie_instance in PIE. */
 	void WriteFields(FReprologJsonWriter& Json, const UWorld& World);
 
-	/** Writes a number with a fixed count of decimals. Values that JSON cannot hold are written as null. */
+	/** A number with a fixed count of decimals. Values that JSON cannot hold become null. */
+	FString NumberToJson(double Value, int32 Decimals);
 	void WriteNumber(FReprologJsonWriter& Json, const TCHAR* Name, double Value, int32 Decimals);
 	void WriteVector(FReprologJsonWriter& Json, const TCHAR* Name, double X, double Y, double Z);
 }

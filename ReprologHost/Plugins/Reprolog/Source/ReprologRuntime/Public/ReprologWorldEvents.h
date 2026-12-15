@@ -5,6 +5,7 @@
 #include "Containers/Ticker.h"
 #include "CoreMinimal.h"
 #include "Engine/World.h"
+#include "UObject/WeakObjectPtr.h"
 
 class FReprologWriter;
 

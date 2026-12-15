@@ -3,6 +3,7 @@
 #include "Misc/CoreDelegates.h"
 #include "Misc/Paths.h"
 #include "Modules/ModuleManager.h"
+#include "ReprologInputRecorder.h"
 #include "ReprologLog.h"
 #include "ReprologSampler.h"
 #include "ReprologSession.h"
@@ -35,11 +36,13 @@ public:
 		GReprologWriter = MakeUnique<FReprologWriter>(Config, BuildReprologSessionJson(false));
 		CrashHandle = FCoreDelegates::OnHandleSystemError.AddRaw(GReprologWriter.Get(), &FReprologWriter::FlushOnCrash);
 		WorldEvents = MakeUnique<FReprologWorldEvents>(*GReprologWriter);
+		InputRecorder = MakeUnique<FReprologInputRecorder>(*GReprologWriter);
 		Sampler = MakeUnique<FReprologSampler>(*GReprologWriter);
 	}
 
 	virtual void ShutdownModule() override
 	{
+		InputRecorder.Reset();
 		Sampler.Reset();
 		WorldEvents.Reset();
 		FCoreDelegates::OnHandleSystemError.Remove(CrashHandle);
@@ -49,6 +52,7 @@ public:
 private:
 	TUniquePtr<FReprologWorldEvents> WorldEvents;
 	TUniquePtr<FReprologSampler> Sampler;
+	TUniquePtr<FReprologInputRecorder> InputRecorder;
 	FDelegateHandle CrashHandle;
 };
 
