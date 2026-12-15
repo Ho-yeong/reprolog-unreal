@@ -21,4 +21,12 @@ Target: Unreal Engine 5.5–5.8, Win64.
 
 ## License
 
-The source in this repository is under the [MIT License](LICENSE).
+The source in this repository is under the [Apache License 2.0](LICENSE). See [NOTICE](NOTICE).
+
+## Trademark
+
+"Reprolog" and the Reprolog logo are trademarks of STUDIO3F and are not covered by the license. If you fork or modify this plugin, give it a different name.
+
+## Contributing
+
+We are not accepting outside code contributions yet. Please open an issue instead.
