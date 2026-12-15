@@ -9,5 +9,6 @@ public class ReprologEditor : ModuleRules
 		PCHUsage = PCHUsageMode.UseExplicitOrSharedPCHs;
 
 		PublicDependencyModuleNames.Add("Core");
+		PrivateDependencyModuleNames.AddRange(new string[] { "CoreUObject", "Engine", "EnhancedInput", "InputCore", "ReprologRuntime", "Settings" });
 	}
 }
