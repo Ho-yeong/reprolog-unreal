@@ -1,0 +1,19 @@
+# Unreal build output (any depth, including Plugins/Reprolog)
+Binaries/
+Intermediate/
+Saved/
+DerivedDataCache/
+Build/
+dist/
+
+# IDE
+.vs/
+.vscode/
+.idea/
+*.sln
+*.suo
+*.VC.db
+
+# Visual Studio solution upgrade leftovers (contain local paths)
+Backup/
+UpgradeLog*.htm

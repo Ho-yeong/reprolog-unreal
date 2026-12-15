@@ -1,0 +1,24 @@
+{
+	"FileVersion": 3,
+	"Version": 1,
+	"VersionName": "1.0",
+	"FriendlyName": "Reprolog",
+	"Description": "",
+	"Category": "Other",
+	"CreatedBy": "STUDIO3F",
+	"CreatedByURL": "",
+	"DocsURL": "",
+	"MarketplaceURL": "",
+	"SupportURL": "",
+	"CanContainContent": true,
+	"IsBetaVersion": false,
+	"IsExperimentalVersion": false,
+	"Installed": false,
+	"Modules": [
+		{
+			"Name": "Reprolog",
+			"Type": "Runtime",
+			"LoadingPhase": "Default"
+		}
+	]
+}
