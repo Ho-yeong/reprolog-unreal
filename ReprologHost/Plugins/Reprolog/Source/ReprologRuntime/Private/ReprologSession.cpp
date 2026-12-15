@@ -14,7 +14,7 @@
 namespace
 {
 	// Kinds of information this version of the plugin writes.
-	const TCHAR* const SessionFeatures[] = { TEXT("map"), TEXT("streaming") };
+	const TCHAR* const SessionFeatures[] = { TEXT("map"), TEXT("streaming"), TEXT("sample"), TEXT("hitch") };
 
 	// Settings that change what a player sees or how fast the game runs.
 	const TCHAR* const SessionCVars[] = {

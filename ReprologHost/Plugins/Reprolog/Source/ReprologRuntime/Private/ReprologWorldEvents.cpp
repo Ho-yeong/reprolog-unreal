@@ -5,21 +5,11 @@
 #include "Engine/Engine.h"
 #include "Engine/Level.h"
 #include "ReprologSession.h"
+#include "ReprologWorldFields.h"
 #include "ReprologWriter.h"
-#include "UObject/Package.h"
 
 namespace
 {
-	bool IsRecordedWorld(const UWorld* World)
-	{
-		return World && (World->WorldType == EWorldType::Game || World->WorldType == EWorldType::PIE);
-	}
-
-	FString GetPackageNameWithoutPIE(const UObject& Object)
-	{
-		return UWorld::RemovePIEPrefix(Object.GetOutermost()->GetName());
-	}
-
 	const TCHAR* NetModeToString(ENetMode NetMode)
 	{
 		switch (NetMode)
@@ -28,16 +18,6 @@ namespace
 		case NM_ListenServer: return TEXT("listen_server");
 		case NM_Client: return TEXT("client");
 		default: return TEXT("standalone");
-		}
-	}
-
-	void WriteWorldFields(FReprologJsonWriter& Json, const TCHAR* Type, const UWorld& World)
-	{
-		Json.WriteValue(TEXT("type"), Type);
-		Json.WriteValue(TEXT("map"), GetPackageNameWithoutPIE(World));
-		if (World.WorldType == EWorldType::PIE)
-		{
-			Json.WriteValue(TEXT("pie_instance"), World.GetOutermost()->GetPIEInstanceID());
 		}
 	}
 }
@@ -82,7 +62,7 @@ bool FReprologWorldEvents::Tick(float DeltaSeconds)
 
 void FReprologWorldEvents::OnWorldStarted(const FActorsInitializedParams& Params)
 {
-	if (IsRecordedWorld(Params.World) && !Worlds.Contains(Params.World))
+	if (ReprologWorld::IsRecorded(Params.World) && !Worlds.Contains(Params.World))
 	{
 		Worlds.Add(Params.World);
 		UpdateSession();
@@ -113,7 +93,8 @@ void FReprologWorldEvents::WriteMap(const TCHAR* Type, const UWorld& World)
 {
 	Writer.AddEvent(EReprologEventKind::Engine, [Type, &World](FReprologJsonWriter& Json)
 	{
-		WriteWorldFields(Json, Type, World);
+		Json.WriteValue(TEXT("type"), Type);
+		ReprologWorld::WriteFields(Json, World);
 		Json.WriteValue(TEXT("net_mode"), NetModeToString(World.GetNetMode()));
 		Json.WriteValue(TEXT("streamed_levels"), FMath::Max(World.GetNumLevels() - 1, 0));
 	});
@@ -133,12 +114,13 @@ void FReprologWorldEvents::WriteMap(const TCHAR* Type, const UWorld& World)
 void FReprologWorldEvents::WriteLevel(const TCHAR* Type, const ULevel* Level, const UWorld* World)
 {
 	// The level is null when the engine reports a whole world at once. map_end covers that.
-	if (Level && IsRecordedWorld(World))
+	if (Level && ReprologWorld::IsRecorded(World))
 	{
 		Writer.AddEvent(EReprologEventKind::Engine, [Type, Level, World](FReprologJsonWriter& Json)
 		{
-			WriteWorldFields(Json, Type, *World);
-			Json.WriteValue(TEXT("level"), GetPackageNameWithoutPIE(*Level));
+			Json.WriteValue(TEXT("type"), Type);
+			ReprologWorld::WriteFields(Json, *World);
+			Json.WriteValue(TEXT("level"), ReprologWorld::GetPackageName(*Level));
 		});
 	}
 }

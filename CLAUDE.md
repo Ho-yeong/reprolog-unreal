@@ -60,6 +60,9 @@ Event/Context를 일반 `BlueprintCallable` 함수로 만들지 않는다. `Deve
 - `engine` 줄은 `type`으로 나눈다. 맵 이름은 PIE 접두사를 뺀 패키지 경로, PIE에서는 `pie_instance`가 붙는다.
   - `map_start`, `map_end`, `map_current`: `map`, `net_mode`, `streamed_levels`(개수). `map_current`는 앱이 나타났을 때 이미 열려 있던 맵이다.
   - `level_added`, `level_removed`, `level_current`: `map`, `level`. `level_removed` 없이 `map_end`가 올 수 있으므로, `map_end`면 그 맵의 레벨은 모두 닫힌 것으로 읽는다.
+  - `hitch`: 프레임 시간이 설정값(기본 100ms) 이상일 때. `map`, `frame`, `game_time`, `foreground`, `ms`.
+- `sample` 줄은 게임 월드마다 초당 10번. `map`, `frame`, `game_time`(초), `foreground`, `paused`, `fps`(직전 샘플 이후 평균), `worst_ms`(그 사이 가장 긴 프레임), 이 컴퓨터의 첫 플레이어가 있으면 `pawn_pos`, `pawn_rot`, `cam_pos`, `cam_rot`([pitch, yaw, roll]), `cam_fov`. 위치 단위는 cm.
+- `foreground`가 false면 에디터가 프레임을 스스로 낮췄을 수 있다.
 - `build`는 빌드 구성(`Development` 등), `pie`는 PIE 월드가 있는 동안만 true. `cvars`는 맵이 바뀌거나 앱이 나타날 때 다시 읽는다.
 - 쓰기는 백그라운드 스레드에서 250ms마다 묶어서 한다. 크래시 때는 `FCoreDelegates::OnHandleSystemError`에서 동기로 내려쓴다.
 
