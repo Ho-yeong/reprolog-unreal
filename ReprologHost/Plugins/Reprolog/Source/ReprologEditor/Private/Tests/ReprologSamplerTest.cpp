@@ -101,7 +101,8 @@ bool FReprologSamplerTest::RunTest(const FString& Parameters)
 			else if (Object->GetStringField(TEXT("type")) == TEXT("hitch"))
 			{
 				AddInfo(Line);
-				LongHitches += Object->GetNumberField(TEXT("ms")) >= 300.0 && Object->GetNumberField(TEXT("ms")) < 400.0 ? 1 : 0;
+				// The first frames of play can be as slow as the 300 ms frame.
+				LongHitches += Object->GetNumberField(TEXT("ms")) >= 300.0 && Object->GetNumberField(TEXT("game_time")) > 1.0 ? 1 : 0;
 			}
 		}
 		TestEqual(TEXT("The 300 ms frame is one hitch"), LongHitches, 1);

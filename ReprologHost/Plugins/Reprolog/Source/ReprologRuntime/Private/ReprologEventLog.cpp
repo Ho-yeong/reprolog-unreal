@@ -21,9 +21,30 @@
 #include "UObject/Package.h"
 #include "UObject/UObjectGlobals.h"
 
+#if PLATFORM_WINDOWS
+#include "Windows/AllowWindowsPlatformTypes.h"
+#include "Windows/WindowsHWrapper.h"
+#include "Windows/HideWindowsPlatformTypes.h"
+#endif
+
 namespace
 {
 	constexpr float SaveScanSeconds = 1.0f;
+
+	// The engine gives file times in whole seconds. With those, a save in the same second as the start of play looks older than it.
+	FDateTime GetPreciseFileTime(const TCHAR* Path, const FDateTime& EngineTime)
+	{
+#if PLATFORM_WINDOWS
+		WIN32_FILE_ATTRIBUTE_DATA Data;
+		if (::GetFileAttributesExW(*FPaths::ConvertRelativePathToFull(Path), GetFileExInfoStandard, &Data))
+		{
+			// Both count in 100 ns. Windows starts at the year 1601.
+			const int64 Ticks = static_cast<int64>(Data.ftLastWriteTime.dwHighDateTime) << 32 | Data.ftLastWriteTime.dwLowDateTime;
+			return FDateTime(1601, 1, 1) + FTimespan(Ticks);
+		}
+#endif
+		return EngineTime;
+	}
 
 	const UReprologSettings& Settings()
 	{
@@ -270,7 +291,7 @@ TArray<UReprologEventLog::FSaveFile> UReprologEventLog::FindSaveFiles(const FStr
 			// A slot name can contain folders.
 			FString Slot = FPaths::ChangeExtension(Path, TEXT(""));
 			Slot.RemoveFromStart(Directory / TEXT(""));
-			Files.Add({ MoveTemp(Slot), Stat.ModificationTime, Stat.FileSize });
+			Files.Add({ MoveTemp(Slot), GetPreciseFileTime(Path, Stat.ModificationTime), Stat.FileSize });
 		}
 		return true;
 	});

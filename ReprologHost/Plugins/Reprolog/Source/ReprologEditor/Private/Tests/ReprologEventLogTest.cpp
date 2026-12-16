@@ -23,12 +23,14 @@
 namespace
 {
 	const TCHAR* const TestSlot = TEXT("ReprologTest/Slot 1");
+	const TCHAR* const EarlySlot = TEXT("ReprologTest/Early");
 
 	struct FEventLogTestState final : public FOutputDevice
 	{
 		TArray<FString> Lines;
 		TWeakObjectPtr<APawn> Pawn;
 		TStrongObjectPtr<UTextBlock> Widget;
+		FDelegateHandle PlayStartedHandle;
 
 		FEventLogTestState() { GLog->AddOutputDevice(this); }
 		virtual ~FEventLogTestState() override { GLog->RemoveOutputDevice(this); }
@@ -59,6 +61,17 @@ bool FReprologEventLogTest::RunTest(const FString& Parameters)
 	CollectGarbage(GARBAGE_COLLECTION_KEEPFLAGS);
 	TestEqual(TEXT("Lines before play"), State->Lines.Num(), 0);
 
+	// A game can save right after it starts. The engine gives file times in whole seconds, so play starts
+	// early in a second here and the save is written in the same second.
+	State->PlayStartedHandle = FEditorDelegates::PostPIEStarted.AddLambda([this, State = State.ToWeakPtr()](bool)
+	{
+		TestTrue(TEXT("Early save"), UGameplayStatics::SaveDataToSlot({ 1, 2 }, EarlySlot, 0));
+		if (const TSharedPtr<FEventLogTestState> Pinned = State.Pin())
+		{
+			FEditorDelegates::PostPIEStarted.Remove(Pinned->PlayStartedHandle);
+		}
+	});
+	ADD_LATENT_AUTOMATION_COMMAND(FFunctionLatentCommand([] { return FDateTime::UtcNow().GetMillisecond() < 100; }));
 	ADD_LATENT_AUTOMATION_COMMAND(FStartPIECommand(false));
 	ADD_LATENT_AUTOMATION_COMMAND(FWaitLatentCommand(1.0f));
 	ADD_LATENT_AUTOMATION_COMMAND(FFunctionLatentCommand([this, State]
@@ -122,6 +135,7 @@ bool FReprologEventLogTest::RunTest(const FString& Parameters)
 	ADD_LATENT_AUTOMATION_COMMAND(FFunctionLatentCommand([this, State]
 	{
 		UGameplayStatics::DeleteGameInSlot(TestSlot, 0);
+		UGameplayStatics::DeleteGameInSlot(EarlySlot, 0);
 		for (const FString& Line : State->Lines)
 		{
 			AddInfo(Line);
@@ -133,11 +147,13 @@ bool FReprologEventLogTest::RunTest(const FString& Parameters)
 		TestEqual(TEXT("Widget added"), State->Count(TEXT("Widget added: ReprologTestWidget")), 1);
 		TestEqual(TEXT("Widget removed"), State->Count(TEXT("Widget removed: ReprologTestWidget")), 1);
 		TestTrue(TEXT("Garbage collection"), State->Count(TEXT("Garbage collection: ")) > 0);
-		TestTrue(TEXT("Hitch"), State->Count(TEXT("Hitch: 3")) > 0);
+		// The test sleeps for 300 ms. The rest of that frame can take any time.
+		TestTrue(TEXT("Hitch"), State->Lines.ContainsByPredicate([](const FString& Line) { return Line.StartsWith(TEXT("Hitch: ")) && FCString::Atof(*Line.Mid(7)) >= 300.0f; }));
 		TestEqual(TEXT("Unpossessed"), State->Count(TEXT("Unpossessed: ReprologTestPawn")), 1);
 		TestEqual(TEXT("Destroyed"), State->Count(TEXT("Player pawn destroyed: ReprologTestPawn at X=100.00 Y=200.00 Z=300.00")), 1);
 		TestEqual(TEXT("Last save"), State->Count(TEXT("Save game written: ReprologTest/Slot 1 (4 bytes)")), 1);
-		TestEqual(TEXT("All saves"), State->Count(TEXT("Save game written: ")), 2);
+		TestEqual(TEXT("Save right after the start"), State->Count(TEXT("Save game written: ReprologTest/Early (2 bytes)")), 1);
+		TestEqual(TEXT("All saves"), State->Count(TEXT("Save game written: ")), 3);
 		TestEqual(TEXT("Map ended"), State->Count(TEXT("Map ended: /Temp/Untitled")), 1);
 		return true;
 	}));
