@@ -91,7 +91,10 @@ Event/Context를 일반 `BlueprintCallable` 함수로 만들지 않는다. `Deve
 
 ## 성능
 
-목표는 게임 스레드 평균 0.05ms/프레임 이하(가정, 실측으로 확정). 실측 없이 "가볍다"고 쓰지 않는다.
+목표는 게임 스레드 평균 0.05ms/프레임 이하. 실측(2026-12-16, 5.5 `-game`, 60fps, 앱 켜짐, 입력 동작 2개와 플레이어 값 2개): 평균 0.024ms. 조건과 나머지 값은 `docs/performance.md`. 실측 없이 "가볍다"고 쓰지 않는다.
+
+- 게임 스레드에서 매 프레임이나 주기적으로 도는 코드에는 `CSV_SCOPED_TIMING_STAT(Reprolog, ...)`를 붙인다(`ReprologProfile.h`). 기능을 더하면 다시 잰다.
+- 엔진 종료 때는 UObject가 모듈보다 먼저 사라진다. UObject를 붙잡는 것은 `FCoreDelegates::OnEnginePreExit`에서 놓는다.
 
 ## 문구
 

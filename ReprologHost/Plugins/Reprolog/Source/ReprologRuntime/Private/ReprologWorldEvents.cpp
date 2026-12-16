@@ -5,6 +5,7 @@
 #include "Engine/Engine.h"
 #include "Engine/Level.h"
 #include "ReprologNodeLibrary.h"
+#include "ReprologProfile.h"
 #include "ReprologSession.h"
 #include "ReprologWorldFields.h"
 #include "ReprologWriter.h"
@@ -44,6 +45,7 @@ FReprologWorldEvents::~FReprologWorldEvents()
 
 bool FReprologWorldEvents::Tick(float DeltaSeconds)
 {
+	CSV_SCOPED_TIMING_STAT(Reprolog, WorldEvents);
 	const bool bListening = Writer.IsListening();
 	if (bListening && !bWasListening)
 	{

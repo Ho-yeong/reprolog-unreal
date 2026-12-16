@@ -23,6 +23,7 @@
 #include "ReprologBookmark.h"
 #include "ReprologLog.h"
 #include "ReprologNodeLibrary.h"
+#include "ReprologProfile.h"
 #include "ReprologSettings.h"
 #include "ReprologValueWatcher.h"
 #include "ReprologWorldFields.h"
@@ -176,6 +177,7 @@ void FReprologBookmarker::Request(UWorld& World)
 
 void FReprologBookmarker::Finish(FReprologBookmark& Bookmark, UWorld* World)
 {
+	CSV_SCOPED_TIMING_STAT(Reprolog, Bookmark);
 	const FString Directory = FReprologBookmark::GetDirectory();
 	const FString ImageName = Bookmark.Id + TEXT(".png");
 	if (World && TakeScreenshot(*World, Directory / ImageName))

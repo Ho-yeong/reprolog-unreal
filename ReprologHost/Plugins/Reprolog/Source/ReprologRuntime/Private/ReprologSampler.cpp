@@ -11,6 +11,7 @@
 #include "Misc/App.h"
 #include "Misc/CoreDelegates.h"
 #include "ReprologLog.h"
+#include "ReprologProfile.h"
 #include "ReprologSettings.h"
 #include "ReprologWorldFields.h"
 #include "ReprologWriter.h"
@@ -54,6 +55,7 @@ FReprologSampler::~FReprologSampler()
 
 void FReprologSampler::OnEndFrame()
 {
+	CSV_SCOPED_TIMING_STAT(Reprolog, Sampler);
 	// Hitches are also logged while the app is not running.
 	const UReprologSettings& Settings = *GetDefault<UReprologSettings>();
 	const bool bListening = Writer.IsListening();

@@ -10,6 +10,7 @@
 #include "ReprologInputRecorder.h"
 #include "ReprologLog.h"
 #include "ReprologNodeLibrary.h"
+#include "ReprologProfile.h"
 #include "ReprologSampler.h"
 #include "ReprologSession.h"
 #include "ReprologValueWatcher.h"
@@ -17,6 +18,7 @@
 #include "ReprologWriter.h"
 
 DEFINE_LOG_CATEGORY(LogReprolog);
+CSV_DEFINE_CATEGORY(Reprolog, true);
 
 namespace
 {

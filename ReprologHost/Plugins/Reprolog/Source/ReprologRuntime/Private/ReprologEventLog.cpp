@@ -15,6 +15,7 @@
 #include "HAL/PlatformTime.h"
 #include "Misc/Paths.h"
 #include "ReprologLog.h"
+#include "ReprologProfile.h"
 #include "ReprologSettings.h"
 #include "ReprologWorldFields.h"
 #include "UObject/Package.h"
@@ -183,6 +184,7 @@ void UReprologEventLog::OnPawnDamaged(AActor* DamagedActor, float Damage, const 
 
 void UReprologEventLog::OnActorDestroyed(AActor* Actor)
 {
+	CSV_SCOPED_TIMING_STAT(Reprolog, EventLog);
 	APawn* Pawn = Cast<APawn>(Actor);
 	if (Pawn && PlayerPawns.Remove(Pawn) > 0 && Settings().bLogPawnDestroyed)
 	{
@@ -210,12 +212,14 @@ void UReprologEventLog::OnWidgetRemoved(UWidget* Widget)
 
 void UReprologEventLog::OnPreGarbageCollect()
 {
+	CSV_SCOPED_TIMING_STAT(Reprolog, EventLog);
 	GarbageCollectCycles = FPlatformTime::Cycles64();
 	GarbageCollectFrame = GFrameCounter;
 }
 
 void UReprologEventLog::OnPostGarbageCollect()
 {
+	CSV_SCOPED_TIMING_STAT(Reprolog, EventLog);
 	if (GarbageCollectCycles != 0 && !Worlds.IsEmpty() && Settings().bLogGarbageCollection)
 	{
 		const double Ms = FPlatformTime::ToMilliseconds64(FPlatformTime::Cycles64() - GarbageCollectCycles);
@@ -234,6 +238,7 @@ void UReprologEventLog::OnPostGarbageCollect()
 
 bool UReprologEventLog::Tick(float DeltaSeconds)
 {
+	CSV_SCOPED_TIMING_STAT(Reprolog, EventLog);
 	// The engine has no event for save games, so the default save folder is checked on a worker thread.
 	if (SaveScan.IsValid())
 	{

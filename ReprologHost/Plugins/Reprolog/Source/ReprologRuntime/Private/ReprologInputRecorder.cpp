@@ -12,6 +12,7 @@
 #include "InputAction.h"
 #include "Misc/CoreDelegates.h"
 #include "ReprologLog.h"
+#include "ReprologProfile.h"
 #include "ReprologSettings.h"
 #include "ReprologWorldFields.h"
 #include "ReprologWriter.h"
@@ -94,6 +95,7 @@ void FReprologInputRecorder::Stop()
 
 bool FReprologInputRecorder::Tick(float DeltaSeconds)
 {
+	CSV_SCOPED_TIMING_STAT(Reprolog, Input);
 	if (!Writer.IsListening() || !GEngine || GetDefault<UReprologSettings>()->RecordedInputActions.IsEmpty())
 	{
 		UnbindAll();
@@ -152,6 +154,7 @@ void FReprologInputRecorder::BindAction(UEnhancedInputComponent& Component, cons
 		// The component is removed in UnbindAll, before this object is destroyed.
 		Component.BindActionInstanceLambda(&Action, Event, [this, State, WeakPlayer, Event](const FInputActionInstance& Instance)
 		{
+			CSV_SCOPED_TIMING_STAT(Reprolog, Input);
 			const FInputActionValue& ActionValue = FActionInstanceAccess::GetRawValue(Instance);
 			const FVector Value = ActionValue.Get<FVector>();
 			const uint64 Now = FPlatformTime::Cycles64();

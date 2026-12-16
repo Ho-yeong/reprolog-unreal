@@ -10,6 +10,7 @@
 #include "GameFramework/PlayerController.h"
 #include "GameFramework/PlayerState.h"
 #include "ReprologLog.h"
+#include "ReprologProfile.h"
 #include "ReprologScriptListener.h"
 #include "ReprologSettings.h"
 #include "ReprologWorldFields.h"
@@ -136,6 +137,7 @@ void UReprologValueWatcher::Reset()
 
 bool UReprologValueWatcher::Tick(float DeltaSeconds)
 {
+	CSV_SCOPED_TIMING_STAT(Reprolog, Values);
 	const UReprologSettings& Settings = *GetDefault<UReprologSettings>();
 	TArray<APawn*> Pawns;
 	TArray<TWeakObjectPtr<APawn>> WeakPawns;
