@@ -36,7 +36,8 @@ Reprolog looks for each name on every player's pawn, controller and player state
 - Types: numbers, bools, enums and GAS attributes. Text variables are never read.
 - Blueprint variables work as they are. C++ variables need `UPROPERTY()`.
 - Ordinary variables are read ten times a second. A change that is undone within a tenth of a second can be missed. GAS attributes report every change.
-- A value that changes all the time, such as regenerating stamina, can write up to ten lines a second.
+- Ordinary variables write up to ten lines a second.
+- A GAS attribute that changes more than ten times a second, such as regenerating stamina, writes one line a second with the number of changes, for example `Value: Stamina 34.10 -> 43.20 (BP_Player_C_0.MyAttributeSet_0), 91 changes`. A change more than about twice as large as the small ones, such as a hit while poison ticks, keeps its own line. Nothing is written when the value ends the second where it started. If the game crashes, the small changes of the last second are not written.
 - Variables inside a struct are not found by name. Use a Reprolog Event node, or copy the value to its own variable.
 
 ## Gameplay Ability System

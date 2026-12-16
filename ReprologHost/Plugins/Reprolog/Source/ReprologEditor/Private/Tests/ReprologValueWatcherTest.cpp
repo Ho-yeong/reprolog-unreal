@@ -47,6 +47,11 @@ namespace
 				Lines.Add(Text);
 			}
 		}
+		// The values are read ten times a second, but a frame can take longer than that.
+		bool Has(const TCHAR* Part) const
+		{
+			return Lines.ContainsByPredicate([Part](const FString& Line) { return Line.Contains(Part); });
+		}
 	};
 
 	bool SetText(void* Container, const UStruct& Type, const TCHAR* Name, const TCHAR* Text)
@@ -121,7 +126,7 @@ bool FReprologValueWatcherTest::RunTest(const FString& Parameters)
 		}
 		return true;
 	}));
-	ADD_LATENT_AUTOMATION_COMMAND(FWaitLatentCommand(0.5f));
+	ADD_LATENT_AUTOMATION_COMMAND(FUntilCommand([State] { return State->Has(TEXT("Value: BaseEyeHeight = 100.00 (ReprologValuePawn)")); }, [] { return true; }, 10.0f));
 	ADD_LATENT_AUTOMATION_COMMAND(FFunctionLatentCommand([State]
 	{
 		if (State->Pawn.IsValid())
@@ -133,7 +138,7 @@ bool FReprologValueWatcherTest::RunTest(const FString& Parameters)
 		}
 		return true;
 	}));
-	ADD_LATENT_AUTOMATION_COMMAND(FWaitLatentCommand(0.5f));
+	ADD_LATENT_AUTOMATION_COMMAND(FUntilCommand([State] { return State->Has(TEXT("-> 3.00 (ReprologValuePawn.PlayerState_0)")); }, [] { return true; }, 10.0f));
 	ADD_LATENT_AUTOMATION_COMMAND(FEndPlayMapCommand());
 	ADD_LATENT_AUTOMATION_COMMAND(FWaitLatentCommand(0.5f));
 	ADD_LATENT_AUTOMATION_COMMAND(FFunctionLatentCommand([this, State]
@@ -172,7 +177,7 @@ bool FReprologAbilitySystemTest::RunTest(const FString& Parameters)
 		State->Pawn = PossessNew(PawnClass, TEXT("ReprologAbilityPawn"));
 		return TestTrue(TEXT("Pawn"), State->Pawn.IsValid()) || true;
 	}));
-	ADD_LATENT_AUTOMATION_COMMAND(FWaitLatentCommand(0.5f));
+	ADD_LATENT_AUTOMATION_COMMAND(FUntilCommand([State] { return State->Has(TEXT("Value: Mana = ")); }, [] { return true; }, 10.0f));
 	ADD_LATENT_AUTOMATION_COMMAND(FFunctionLatentCommand([this, State]
 	{
 		if (State->Pawn.IsValid())
@@ -202,6 +207,64 @@ bool FReprologAbilitySystemTest::RunTest(const FString& Parameters)
 		TestEqual(TEXT("Every change is logged once"), Changes, 3);
 		TestEqual(TEXT("Effects with their instigator"), Effects, 3);
 		TestEqual(TEXT("Effects with a duration have a name"), NamedEffects, 1);
+		return true;
+	}));
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FReprologFrequentValueTest, "Reprolog.ValuesFrequent", EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+// Many small changes become one line. A hit in between keeps its own line.
+bool FReprologFrequentValueTest::RunTest(const FString& Parameters)
+{
+	UClass* PawnClass = FindObject<UClass>(nullptr, TEXT("/Script/GameplayAbilities.AbilitySystemTestPawn"));
+	if (!PawnClass)
+	{
+		AddInfo(TEXT("Not run: start the editor with -EnablePlugins=GameplayAbilities"));
+		return true;
+	}
+	const TSharedRef<FValueTestState> State = MakeShared<FValueTestState>(TArray<FName>{ TEXT("Mana") }, false);
+	FAutomationEditorCommonUtils::CreateNewMap();
+	ADD_LATENT_AUTOMATION_COMMAND(FStartPIECommand(false));
+	ADD_LATENT_AUTOMATION_COMMAND(FWaitLatentCommand(0.5f));
+	ADD_LATENT_AUTOMATION_COMMAND(FFunctionLatentCommand([this, State, PawnClass]
+	{
+		State->Pawn = PossessNew(PawnClass, TEXT("ReprologFrequentPawn"));
+		return TestTrue(TEXT("Pawn"), State->Pawn.IsValid()) || true;
+	}));
+	ADD_LATENT_AUTOMATION_COMMAND(FUntilCommand([State] { return State->Has(TEXT("Value: Mana = ")); }, [] { return true; }, 10.0f));
+	ADD_LATENT_AUTOMATION_COMMAND(FFunctionLatentCommand([this, State]
+	{
+		if (State->Pawn.IsValid())
+		{
+			UClass* Drain = MakeEffect(TEXT("GE_Drain"), TEXT("Mana"), TEXT("-0.5"), TEXT("Instant"));
+			UClass* Hit = MakeEffect(TEXT("GE_BigHit"), TEXT("Mana"), TEXT("-25.0"), TEXT("Instant"));
+			for (int32 Index = 0; Index < 30; ++Index)
+			{
+				ApplyEffect(*State->Pawn, Drain);
+			}
+			ApplyEffect(*State->Pawn, Hit);
+			for (int32 Index = 0; Index < 5; ++Index)
+			{
+				ApplyEffect(*State->Pawn, Drain);
+			}
+		}
+		return true;
+	}));
+	ADD_LATENT_AUTOMATION_COMMAND(FUntilCommand([State] { return State->Has(TEXT(", 5 changes")); }, [] { return true; }, 10.0f));
+	ADD_LATENT_AUTOMATION_COMMAND(FEndPlayMapCommand());
+	ADD_LATENT_AUTOMATION_COMMAND(FWaitLatentCommand(0.5f));
+	ADD_LATENT_AUTOMATION_COMMAND(FFunctionLatentCommand([this, State]
+	{
+		for (const FString& Line : State->Lines)
+		{
+			AddInfo(Line);
+		}
+		// The first value, ten single changes, the rest of the drain, the hit, the drain after it.
+		TestEqual(TEXT("Lines"), State->Lines.Num(), 14);
+		TestTrue(TEXT("Drain"), State->Has(TEXT("Value: Mana 95.00 -> 85.00 (ReprologFrequentPawn.")) && State->Has(TEXT(", 20 changes")));
+		TestTrue(TEXT("Hit"), State->Has(TEXT("Value: Mana 85.00 -> 60.00 (ReprologFrequentPawn.")));
+		TestTrue(TEXT("Drain after the hit"), State->Has(TEXT("Value: Mana 60.00 -> 57.50 (ReprologFrequentPawn.")) && State->Has(TEXT(", 5 changes")));
 		return true;
 	}));
 	return true;

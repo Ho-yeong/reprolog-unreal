@@ -9,6 +9,7 @@
 #include "GameFramework/Pawn.h"
 #include "GameFramework/PlayerController.h"
 #include "GameFramework/PlayerState.h"
+#include "HAL/PlatformTime.h"
 #include "ReprologLog.h"
 #include "ReprologProfile.h"
 #include "ReprologScriptListener.h"
@@ -24,6 +25,10 @@ namespace
 {
 	constexpr float PollSeconds = 0.1f;
 	constexpr int32 TicksPerRescan = 10;
+
+	// A value that changes more often than this in a second is written once a second. Values that are read by polling never reach it.
+	constexpr int32 FrequentChanges = 10;
+	constexpr double PendingSeconds = 1.0;
 
 	const TCHAR* const AbilitySystemClass = TEXT("/Script/GameplayAbilities.AbilitySystemComponent");
 	const TCHAR* const AttributeSetClass = TEXT("/Script/GameplayAbilities.AttributeSet");
@@ -100,12 +105,23 @@ namespace
 void UReprologValueWatcher::Start()
 {
 	TickHandle = FTSTicker::GetCoreTicker().AddTicker(FTickerDelegate::CreateUObject(this, &UReprologValueWatcher::Tick), PollSeconds);
+	// There is no tick after this when the game quits.
+	FWorldDelegates::OnWorldBeginTearDown.AddUObject(this, &UReprologValueWatcher::OnWorldTearDown);
 }
 
 void UReprologValueWatcher::Stop()
 {
 	FTSTicker::GetCoreTicker().RemoveTicker(TickHandle);
+	FWorldDelegates::OnWorldBeginTearDown.RemoveAll(this);
 	Reset();
+}
+
+void UReprologValueWatcher::OnWorldTearDown(UWorld* World)
+{
+	for (FWatchedValue& Value : Values)
+	{
+		WritePending(Value);
+	}
 }
 
 TArray<FReprologBookmarkValue> UReprologValueWatcher::ReadValues(const APawn& Pawn) const
@@ -131,6 +147,10 @@ void UReprologValueWatcher::Reset()
 	}
 	Listeners.Reset();
 	Connected.Reset();
+	for (FWatchedValue& Value : Values)
+	{
+		WritePending(Value);
+	}
 	Values.Reset();
 	KnownPawns.Reset();
 }
@@ -170,6 +190,10 @@ bool UReprologValueWatcher::Tick(float DeltaSeconds)
 	const bool bPawnsChanged = KnownPawns != WeakPawns;
 	if (bPawnsChanged)
 	{
+		for (FWatchedValue& Value : Values)
+		{
+			WritePending(Value);
+		}
 		// Keeps the last values of pawns that are still played.
 		TArray<FWatchedValue> Kept = Values.FilterByPredicate([&Pawns](const FWatchedValue& Value) { return Pawns.Contains(Value.Pawn.Get()); });
 		Reset();
@@ -193,8 +217,13 @@ bool UReprologValueWatcher::Tick(float DeltaSeconds)
 		const FProperty* Property = Owner ? Owner->GetClass()->FindPropertyByName(Value.Name) : nullptr;
 		if (!Property || !Value.Pawn.IsValid())
 		{
+			WritePending(Value);
 			Values.RemoveAtSwap(Index);
 			continue;
+		}
+		if (Value.PendingChanges > 0 && (bAppStarted || FPlatformTime::Seconds() - Value.PendingSince >= PendingSeconds))
+		{
+			WritePending(Value);
 		}
 		if (bAppStarted && !Value.Last.IsEmpty())
 		{
@@ -265,7 +294,10 @@ void UReprologValueWatcher::AddValues(APawn& Pawn, UObject& Owner, UActorCompone
 		}
 		if (!Values.ContainsByPredicate([&Owner, Name](const FWatchedValue& Value) { return Value.Owner == &Owner && Value.Name == Name; }))
 		{
-			Values.Add({ &Pawn, &Owner, Name, FString() });
+			FWatchedValue& Value = Values.AddDefaulted_GetRef();
+			Value.Pawn = &Pawn;
+			Value.Owner = &Owner;
+			Value.Name = Name;
 		}
 		if (AbilitySystem)
 		{
@@ -307,6 +339,7 @@ void UReprologValueWatcher::ListenToAttribute(APawn& Pawn, UObject& AttributeSet
 		},
 		[this, WeakSet = TWeakObjectPtr<UObject>(&AttributeSet), Name = Property.GetFName()](const UFunction& Signature, void* Params)
 		{
+			CSV_SCOPED_TIMING_STAT(Reprolog, Values);
 			const FFloatProperty* NewValue = FindFProperty<FFloatProperty>(&Signature, TEXT("NewValue"));
 			FWatchedValue* Value = Values.FindByPredicate([&WeakSet, Name](const FWatchedValue& Item) { return Item.Owner == WeakSet && Item.Name == Name; });
 			if (NewValue && Value)
@@ -390,16 +423,70 @@ void UReprologValueWatcher::OnValue(FWatchedValue& Value, const FString& NewText
 	{
 		return;
 	}
+	const double Now = FPlatformTime::Seconds();
+	if (IsSmallFrequentChange(Value, NewText, Now))
+	{
+		if (Value.PendingChanges++ == 0)
+		{
+			Value.PendingSince = Now;
+			Value.PendingOld = Value.Last;
+			Value.PendingOwner = DescribeOwner(*Value.Pawn, *Value.Owner);
+		}
+		Value.Last = NewText;
+		return;
+	}
+	WritePending(Value);
 	const FString Old = MoveTemp(Value.Last);
 	Value.Last = NewText;
-	const FString Owner = DescribeOwner(*Value.Pawn, *Value.Owner);
+	Write(Value, Old, DescribeOwner(*Value.Pawn, *Value.Owner), 1);
+}
+
+bool UReprologValueWatcher::IsSmallFrequentChange(FWatchedValue& Value, const FString& NewText, double Now)
+{
+	if (!Value.Last.IsNumeric() || !NewText.IsNumeric())
+	{
+		return false;
+	}
+	const double Step = FMath::Abs(FCString::Atod(*NewText) - FCString::Atod(*Value.Last));
+	if (Now - Value.WindowStart >= PendingSeconds)
+	{
+		Value.bFrequent = Value.WindowChanges > FrequentChanges && Now - Value.WindowStart < 2.0 * PendingSeconds;
+		Value.PreviousStep = Value.bFrequent ? Value.WindowStep : Step;
+		Value.WindowStart = Now;
+		Value.WindowChanges = 0;
+		Value.WindowStep = Step;
+	}
+	// The smallest step shows the size of a tick. A hit in between is larger and is written on its own.
+	const double TickStep = FMath::Min(Value.PreviousStep, Value.WindowStep);
+	Value.WindowStep = FMath::Min(Value.WindowStep, Step);
+	Value.bFrequent |= ++Value.WindowChanges > FrequentChanges;
+	// Values have two decimals, so equal steps can differ by 0.01.
+	return Value.bFrequent && Step <= 2.0 * TickStep + 0.011;
+}
+
+void UReprologValueWatcher::WritePending(FWatchedValue& Value)
+{
+	// A value that regenerates at its maximum goes up and back all the time. It did not change in the end.
+	if (Value.PendingChanges > 0 && Value.PendingOld != Value.Last)
+	{
+		Write(Value, Value.PendingOld, Value.PendingOwner, Value.PendingChanges);
+	}
+	Value.PendingChanges = 0;
+}
+
+void UReprologValueWatcher::Write(const FWatchedValue& Value, const FString& Old, const FString& Owner, int32 Changes)
+{
 	if (Old.IsEmpty())
 	{
-		UE_LOG(LogReprolog, Log, TEXT("Value: %s = %s (%s)"), *Value.Name.ToString(), *NewText, *Owner);
+		UE_LOG(LogReprolog, Log, TEXT("Value: %s = %s (%s)"), *Value.Name.ToString(), *Value.Last, *Owner);
+	}
+	else if (Changes == 1)
+	{
+		UE_LOG(LogReprolog, Log, TEXT("Value: %s %s -> %s (%s)"), *Value.Name.ToString(), *Old, *Value.Last, *Owner);
 	}
 	else
 	{
-		UE_LOG(LogReprolog, Log, TEXT("Value: %s %s -> %s (%s)"), *Value.Name.ToString(), *Old, *NewText, *Owner);
+		UE_LOG(LogReprolog, Log, TEXT("Value: %s %s -> %s (%s), %d changes"), *Value.Name.ToString(), *Old, *Value.Last, *Owner, Changes);
 	}
 	if (FReprologWriter* Writer = FReprologWriter::Get())
 	{
@@ -407,10 +494,14 @@ void UReprologValueWatcher::OnValue(FWatchedValue& Value, const FString& NewText
 		{
 			Json.WriteValue(TEXT("type"), TEXT("value"));
 			Json.WriteValue(TEXT("name"), Value.Name.ToString());
-			Json.WriteValue(TEXT("value"), NewText);
+			Json.WriteValue(TEXT("value"), Value.Last);
 			if (!Old.IsEmpty())
 			{
 				Json.WriteValue(TEXT("old"), Old);
+			}
+			if (Changes > 1)
+			{
+				Json.WriteValue(TEXT("changes"), Changes);
 			}
 			Json.WriteValue(TEXT("owner"), Owner);
 			Json.WriteValue(TEXT("frame"), static_cast<int64>(GFrameCounter));

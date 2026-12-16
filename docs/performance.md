@@ -19,7 +19,19 @@ How it was measured:
 - About 40 seconds per run at 60 fps and 75 seconds without a limit. The run at 60 fps with the app was done three times; the table has the highest values.
 - The time of the background thread that writes the files is not included.
 
-Not measured: packaged games, multiplayer, games with many watched values or the Gameplay Ability System.
+Not measured: packaged games, multiplayer, games with many watched values.
+
+## With the Gameplay Ability System
+
+Measured in an action game project with combos, poison, healing and stamina that regenerates 100 times a second. The Reprolog app was running, with five watched attributes, five recorded Input Actions and **Log Gameplay Effects** on.
+
+| Run | Average frame | Reprolog, average | Slowest 1% of frames | Slowest frame |
+|---|---|---|---|---|
+| 1 | 16.7 ms | 0.028 | 0.16 or more | 0.38 |
+| 2 | 16.7 ms | 0.037 | 0.17 or more | 0.51 |
+| 3 | 22.1 ms | 0.050 | 0.23 or more | 0.79 |
+
+UE 5.6.1, `-game`, 1280 x 720, about 35 seconds per run, same computer. The time the engine needs to send each attribute change to Reprolog is not included.
 
 ## Measure your own game
 

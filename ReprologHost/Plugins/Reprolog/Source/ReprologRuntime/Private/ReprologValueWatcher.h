@@ -37,6 +37,19 @@ private:
 		TWeakObjectPtr<UObject> Owner;
 		FName Name;
 		FString Last;
+
+		// How often and in how small steps the value changes, counted per second.
+		double WindowStart = 0.0;
+		int32 WindowChanges = 0;
+		double WindowStep = 0.0;
+		double PreviousStep = 0.0;
+		bool bFrequent = false;
+
+		// Small changes that are not written yet.
+		int32 PendingChanges = 0;
+		double PendingSince = 0.0;
+		FString PendingOld;
+		FString PendingOwner;
 	};
 
 	bool Tick(float DeltaSeconds);
@@ -45,6 +58,10 @@ private:
 	void ListenToAttribute(APawn& Pawn, UObject& AttributeSet, FProperty& Property, UActorComponent& AbilitySystem);
 	void ListenToEffects(APawn& Pawn, UActorComponent& AbilitySystem);
 	void OnValue(FWatchedValue& Value, const FString& NewText);
+	static bool IsSmallFrequentChange(FWatchedValue& Value, const FString& NewText, double Now);
+	static void WritePending(FWatchedValue& Value);
+	void OnWorldTearDown(UWorld* World);
+	static void Write(const FWatchedValue& Value, const FString& Old, const FString& Owner, int32 Changes);
 	void Reset();
 
 	TArray<FWatchedValue> Values;
