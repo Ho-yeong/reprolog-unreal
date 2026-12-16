@@ -12,6 +12,7 @@ Early development. There is no release yet.
 
 ## Guides
 
+- [Bug bookmarks](docs/bug-bookmarks.md): save the map, position and a screenshot with one key
 - [Logging what happens in your game](docs/logging-game-events.md): damage, death, saves, UI and the Gameplay Ability System
 
 ## Supported versions

@@ -95,6 +95,11 @@ void UReprologNodeLibrary::WriteCurrentContexts(FReprologWriter& Writer)
 	}
 }
 
+const TMap<FString, FString>& UReprologNodeLibrary::GetContexts()
+{
+	return GReprologContexts;
+}
+
 void UReprologNodeLibrary::ClearContexts()
 {
 	GReprologContexts.Reset();

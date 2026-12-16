@@ -36,6 +36,9 @@ public:
 	 */
 	static TConstArrayView<TPair<const TCHAR*, const TCHAR*>> GetCommandEscapes();
 
+	/** The stored context values. */
+	static const TMap<FString, FString>& GetContexts();
+
 	/** Forgets all context values. */
 	static void ClearContexts();
 };

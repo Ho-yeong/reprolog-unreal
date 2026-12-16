@@ -5,6 +5,7 @@
 #include "Misc/CoreDelegates.h"
 #include "Misc/Paths.h"
 #include "Modules/ModuleManager.h"
+#include "ReprologBookmarker.h"
 #include "ReprologEventLog.h"
 #include "ReprologInputRecorder.h"
 #include "ReprologLog.h"
@@ -49,6 +50,7 @@ public:
 		ValueWatcher = NewObject<UReprologValueWatcher>();
 		ValueWatcher->AddToRoot();
 		ValueWatcher->Start();
+		Bookmarker = MakeUnique<FReprologBookmarker>(*GReprologWriter, *ValueWatcher);
 		// Context values belong to one play session.
 		EndPlayHandle = FGameDelegates::Get().GetEndPlayMapDelegate().AddStatic(&UReprologNodeLibrary::ClearContexts);
 
@@ -59,6 +61,7 @@ public:
 	virtual void ShutdownModule() override
 	{
 		FGameDelegates::Get().GetEndPlayMapDelegate().Remove(EndPlayHandle);
+		Bookmarker.Reset();
 		// At exit the engine has already destroyed all objects.
 		if (EventLog && UObjectInitialized())
 		{
@@ -80,6 +83,7 @@ private:
 	TUniquePtr<FReprologWorldEvents> WorldEvents;
 	TUniquePtr<FReprologSampler> Sampler;
 	TUniquePtr<FReprologInputRecorder> InputRecorder;
+	TUniquePtr<FReprologBookmarker> Bookmarker;
 	UReprologEventLog* EventLog = nullptr;
 	UReprologValueWatcher* ValueWatcher = nullptr;
 	FDelegateHandle CrashHandle;

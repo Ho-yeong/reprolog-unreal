@@ -4,6 +4,7 @@
 
 #include "Containers/Ticker.h"
 #include "CoreMinimal.h"
+#include "ReprologBookmark.h"
 #include "UObject/Object.h"
 
 #include "ReprologValueWatcher.generated.h"
@@ -25,6 +26,9 @@ class UReprologValueWatcher : public UObject
 public:
 	void Start();
 	void Stop();
+
+	/** The watched values of one pawn at this moment. */
+	TArray<FReprologBookmarkValue> ReadValues(const APawn& Pawn) const;
 
 private:
 	struct FWatchedValue

@@ -9,6 +9,6 @@ public class ReprologEditor : ModuleRules
 		PCHUsage = PCHUsageMode.UseExplicitOrSharedPCHs;
 
 		PublicDependencyModuleNames.Add("Core");
-		PrivateDependencyModuleNames.AddRange(new string[] { "AIModule", "BlueprintGraph", "CoreUObject", "Engine", "EnhancedInput", "InputCore", "Json", "ReprologNodes", "ReprologRuntime", "Settings", "Slate", "SlateCore", "UMG", "UnrealEd" });
+		PrivateDependencyModuleNames.AddRange(new string[] { "AIModule", "BlueprintGraph", "CoreUObject", "Engine", "EnhancedInput", "ImageCore", "InputCore", "Json", "ReprologNodes", "ReprologRuntime", "RHI", "Settings", "Slate", "SlateCore", "UMG", "UnrealEd" });
 	}
 }

@@ -107,6 +107,21 @@ void UReprologValueWatcher::Stop()
 	Reset();
 }
 
+TArray<FReprologBookmarkValue> UReprologValueWatcher::ReadValues(const APawn& Pawn) const
+{
+	TArray<FReprologBookmarkValue> Result;
+	for (const FWatchedValue& Value : Values)
+	{
+		const UObject* Owner = Value.Owner.Get();
+		const FProperty* Property = Owner && Value.Pawn == &Pawn ? Owner->GetClass()->FindPropertyByName(Value.Name) : nullptr;
+		if (Property)
+		{
+			Result.Add({ Value.Name.ToString(), ReadValue(*Property, Owner), DescribeOwner(Pawn, *Owner) });
+		}
+	}
+	return Result;
+}
+
 void UReprologValueWatcher::Reset()
 {
 	for (UReprologScriptListener* Listener : Listeners)
