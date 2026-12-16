@@ -2,14 +2,17 @@
 
 #include "SReprologBookmarks.h"
 
+#include "Async/Async.h"
 #include "Brushes/SlateDynamicImageBrush.h"
 #include "Framework/Notifications/NotificationManager.h"
 #include "HAL/FileManager.h"
 #include "HAL/PlatformApplicationMisc.h"
 #include "HAL/PlatformProcess.h"
+#include "ImageCore.h"
 #include "ImageUtils.h"
 #include "Misc/MessageDialog.h"
 #include "Misc/PackageName.h"
+#include "Modules/ModuleManager.h"
 #include "ReprologBookmark.h"
 #include "ReprologBookmarkActions.h"
 #include "ReprologPlayFrom.h"
@@ -18,7 +21,11 @@
 #include "Widgets/Images/SImage.h"
 #include "Widgets/Input/SButton.h"
 #include "Widgets/Input/SMultiLineEditableTextBox.h"
+#include "Widgets/Input/SSearchBox.h"
+#include "Widgets/Layout/SBorder.h"
 #include "Widgets/Layout/SBox.h"
+#include "Widgets/Layout/SExpandableArea.h"
+#include "Widgets/Layout/SGridPanel.h"
 #include "Widgets/Layout/SScaleBox.h"
 #include "Widgets/Layout/SScrollBox.h"
 #include "Widgets/Layout/SSplitter.h"
@@ -32,9 +39,8 @@
 
 namespace
 {
-	const FName TimeColumn(TEXT("Time"));
-	const FName MapColumn(TEXT("Map"));
-	const FName NoteColumn(TEXT("Note"));
+	constexpr float ThumbnailWidth = 96.0f;
+	constexpr float ThumbnailHeight = 54.0f;
 
 	void ShowError(const FText& Text)
 	{
@@ -46,78 +52,46 @@ namespace
 		}
 	}
 
-	class SBookmarkRow final : public SMultiColumnTableRow<TSharedPtr<FReprologBookmark>>
+	TSharedPtr<FSlateDynamicImageBrush> MakeBrush(const FImage& Image)
 	{
-	public:
-		SLATE_BEGIN_ARGS(SBookmarkRow) {}
-		SLATE_END_ARGS()
+		// The renderer keeps textures by name.
+		static int32 Serial = 0;
+		return FSlateDynamicImageBrush::CreateWithImageData(FName(TEXT("ReprologBookmark"), ++Serial), FVector2D(Image.SizeX, Image.SizeY), TArray<uint8>(Image.RawData));
+	}
 
-		void Construct(const FArguments& InArgs, const TSharedRef<STableViewBase>& Owner, const TSharedPtr<FReprologBookmark>& InItem)
-		{
-			Item = InItem;
-			SMultiColumnTableRow::Construct(FSuperRowType::FArguments().Padding(FMargin(2.0f, 4.0f)), Owner);
-		}
+	void AddInfo(SGridPanel& Grid, int32& Row, const FText& Name, const FString& Value, const FString& ToolTip = FString())
+	{
+		Grid.AddSlot(0, Row).Padding(0.0f, 2.0f, 16.0f, 2.0f)
+		[
+			SNew(STextBlock).Text(Name).ColorAndOpacity(FSlateColor::UseSubduedForeground())
+		];
+		Grid.AddSlot(1, Row).Padding(0.0f, 2.0f)
+		[
+			SNew(STextBlock).Text(FText::FromString(Value)).ToolTipText(FText::FromString(ToolTip)).AutoWrapText(true)
+		];
+		++Row;
+	}
 
-		virtual TSharedRef<SWidget> GenerateWidgetForColumn(const FName& Column) override
-		{
-			const TSharedRef<STextBlock> Text = SNew(STextBlock).OverflowPolicy(ETextOverflowPolicy::Ellipsis);
-			if (Column == TimeColumn)
-			{
-				Text->SetText(FText::AsDateTime(Item->CreatedUtc, EDateTimeStyle::Short, EDateTimeStyle::Medium));
-			}
-			else if (Column == MapColumn)
-			{
-				Text->SetText(FText::FromString(FPackageName::GetShortName(Item->Map)));
-				Text->SetToolTipText(FText::FromString(Item->Map));
-			}
-			else
-			{
-				Text->SetText(TAttribute<FText>::CreateLambda([Bookmark = Item] { return FText::FromString(Bookmark->Note.Replace(TEXT("\r"), TEXT("")).Replace(TEXT("\n"), TEXT(" "))); }));
-			}
-			return SNew(SBox).VAlign(VAlign_Center).Padding(4.0f, 0.0f)[Text];
-		}
-
-	private:
-		TSharedPtr<FReprologBookmark> Item;
-	};
+	FString ToText(const FVector& Location)
+	{
+		return FString::Printf(TEXT("%.0f, %.0f, %.0f"), Location.X, Location.Y, Location.Z);
+	}
 }
 
 void SReprologBookmarks::Construct(const FArguments& InArgs)
 {
 	Directory = InArgs._Directory;
+	// Pictures are read on worker threads, which cannot load a module.
+	FModuleManager::Get().LoadModule(TEXT("ImageWrapper"));
 
 	ChildSlot
 	[
 		SAssignNew(Splitter, SSplitter)
-		+ SSplitter::Slot().Value(0.45f)
+		+ SSplitter::Slot().Value(0.4f)
 		[
-			SNew(SOverlay)
-			+ SOverlay::Slot()
-			[
-				SAssignNew(List, SListView<FItem>)
-				.ListItemsSource(&Items)
-				.SelectionMode(ESelectionMode::Single)
-				.OnGenerateRow(this, &SReprologBookmarks::MakeRow)
-				.OnSelectionChanged(this, &SReprologBookmarks::OnSelected)
-				.OnMouseButtonDoubleClick_Lambda([this](FItem) { if (CanGo()) { OnGo(); } })
-				.HeaderRow
-				(
-					SNew(SHeaderRow)
-					+ SHeaderRow::Column(TimeColumn).DefaultLabel(LOCTEXT("Time", "Time")).FillWidth(0.35f)
-					+ SHeaderRow::Column(MapColumn).DefaultLabel(LOCTEXT("Map", "Map")).FillWidth(0.3f)
-					+ SHeaderRow::Column(NoteColumn).DefaultLabel(LOCTEXT("Note", "Note")).FillWidth(0.35f)
-				)
-			]
-			+ SOverlay::Slot().HAlign(HAlign_Center).VAlign(VAlign_Center).Padding(16.0f)
-			[
-				SNew(STextBlock)
-				.AutoWrapText(true)
-				.Justification(ETextJustify::Center)
-				.Visibility_Lambda([this] { return Items.IsEmpty() ? EVisibility::HitTestInvisible : EVisibility::Collapsed; })
-				.Text_Lambda([] { return FText::Format(LOCTEXT("Empty", "No bookmarks yet. Press {0} while the game is running."), GetDefault<UReprologSettings>()->BookmarkKey.GetDisplayName()); })
-			]
+			MakeList()
 		]
-		+ SSplitter::Slot().Value(0.55f)
+		+ SSplitter::Slot().Value(0.6f)
 		[
 			MakeDetails()
 		]
@@ -132,6 +106,11 @@ void SReprologBookmarks::Construct(const FArguments& InArgs)
 	}));
 }
 
+SReprologBookmarks::~SReprologBookmarks()
+{
+	SaveNote();
+}
+
 void SReprologBookmarks::Tick(const FGeometry& AllottedGeometry, const double InCurrentTime, const float InDeltaTime)
 {
 	SCompoundWidget::Tick(AllottedGeometry, InCurrentTime, InDeltaTime);
@@ -144,26 +123,134 @@ void SReprologBookmarks::Tick(const FGeometry& AllottedGeometry, const double In
 	}
 }
 
-SReprologBookmarks::~SReprologBookmarks()
+TSharedRef<SWidget> SReprologBookmarks::MakeList()
 {
-	SaveNote();
+	return SNew(SBorder).BorderImage(FAppStyle::GetBrush("Brushes.Recessed")).Padding(0.0f)
+	[
+		SNew(SVerticalBox)
+		+ SVerticalBox::Slot().AutoHeight().Padding(8.0f)
+		[
+			SNew(SSearchBox)
+			.HintText(LOCTEXT("SearchHint", "Search maps and notes"))
+			.OnTextChanged_Lambda([this](const FText& Text) { SetSearch(Text.ToString()); })
+		]
+		+ SVerticalBox::Slot().FillHeight(1.0f)
+		[
+			SNew(SOverlay)
+			+ SOverlay::Slot()
+			[
+				SAssignNew(List, SListView<FItem>)
+				.ListItemsSource(&Items)
+				.SelectionMode(ESelectionMode::Single)
+				.OnGenerateRow(this, &SReprologBookmarks::MakeRow)
+				.OnSelectionChanged(this, &SReprologBookmarks::OnSelected)
+				.OnMouseButtonDoubleClick_Lambda([this](FItem) { if (CanGo()) { OnGo(); } })
+			]
+			+ SOverlay::Slot().HAlign(HAlign_Center).VAlign(VAlign_Center).Padding(16.0f)
+			[
+				SNew(STextBlock)
+				.AutoWrapText(true)
+				.Justification(ETextJustify::Center)
+				.ColorAndOpacity(FSlateColor::UseSubduedForeground())
+				.Visibility_Lambda([this] { return Items.IsEmpty() ? EVisibility::HitTestInvisible : EVisibility::Collapsed; })
+				.Text(this, &SReprologBookmarks::GetEmptyText)
+			]
+		]
+	];
+}
+
+TSharedRef<ITableRow> SReprologBookmarks::MakeRow(FItem Item, const TSharedRef<STableViewBase>& Owner)
+{
+	return SNew(STableRow<FItem>, Owner).Padding(FMargin(8.0f, 4.0f))
+	[
+		SNew(SHorizontalBox)
+		.ToolTipText(FText::FromString(Item->Map))
+		+ SHorizontalBox::Slot().AutoWidth()
+		[
+			SNew(SBox).WidthOverride(ThumbnailWidth).HeightOverride(ThumbnailHeight)
+			[
+				SNew(SImage).Image_Lambda([this, Item]
+				{
+					const FSlateBrush* Thumbnail = GetThumbnail(*Item);
+					return Thumbnail ? Thumbnail : FAppStyle::GetBrush("Brushes.Header");
+				})
+			]
+		]
+		+ SHorizontalBox::Slot().FillWidth(1.0f).VAlign(VAlign_Center).Padding(10.0f, 0.0f, 0.0f, 0.0f)
+		[
+			SNew(SVerticalBox)
+			+ SVerticalBox::Slot().AutoHeight()
+			[
+				SNew(STextBlock)
+				.Font(FAppStyle::GetFontStyle("NormalFontBold"))
+				.OverflowPolicy(ETextOverflowPolicy::Ellipsis)
+				.Text(FText::FromString(FPackageName::GetShortName(Item->Map)))
+			]
+			+ SVerticalBox::Slot().AutoHeight().Padding(0.0f, 2.0f)
+			[
+				SNew(STextBlock)
+				.OverflowPolicy(ETextOverflowPolicy::Ellipsis)
+				.Visibility_Lambda([Item] { return Item->Note.IsEmpty() ? EVisibility::Collapsed : EVisibility::HitTestInvisible; })
+				.Text_Lambda([Item] { return FText::FromString(Item->Note.Replace(TEXT("\r"), TEXT("")).Replace(TEXT("\n"), TEXT(" "))); })
+			]
+			+ SVerticalBox::Slot().AutoHeight()
+			[
+				SNew(STextBlock)
+				.Font(FAppStyle::GetFontStyle("SmallFont"))
+				.ColorAndOpacity(FSlateColor::UseSubduedForeground())
+				.OverflowPolicy(ETextOverflowPolicy::Ellipsis)
+				.Text_Lambda([Item] { return ReprologBookmarkActions::GetAge(Item->CreatedUtc, FDateTime::UtcNow()); })
+			]
+		]
+	];
+}
+
+TSharedRef<SWidget> SReprologBookmarks::MakeIconButton(FName Icon, const FText& ToolTip, FReply (SReprologBookmarks::*OnClicked)())
+{
+	return SNew(SButton)
+		.ButtonStyle(FAppStyle::Get(), "SimpleButton")
+		.ToolTipText(ToolTip)
+		.OnClicked(this, OnClicked)
+		.VAlign(VAlign_Center)
+		[
+			SNew(SImage).Image(FAppStyle::GetBrush(Icon)).DesiredSizeOverride(FVector2D(16.0, 16.0)).ColorAndOpacity(FSlateColor::UseForeground())
+		];
 }
 
 TSharedRef<SWidget> SReprologBookmarks::MakeDetails()
 {
-	const auto HasSelection = [this] { return Selected.IsValid(); };
-	return SNew(SVerticalBox)
+	return SNew(SBorder).BorderImage(FAppStyle::GetBrush("Brushes.Panel")).Padding(0.0f)
+	[
+		SAssignNew(Details, SScrollBox)
 		.Visibility_Lambda([this] { return Selected ? EVisibility::Visible : EVisibility::Hidden; })
-		+ SVerticalBox::Slot().FillHeight(0.55f).Padding(8.0f)
+		+ SScrollBox::Slot()
 		[
-			SNew(SScaleBox).Stretch(EStretch::ScaleToFit)
+			SNew(SBox).HeightOverride(this, &SReprologBookmarks::GetScreenshotHeight)
 			[
-				SNew(SImage)
-				.Image_Lambda([this]() -> const FSlateBrush* { return Screenshot.Get(); })
-				.Visibility_Lambda([this] { return Screenshot ? EVisibility::Visible : EVisibility::Collapsed; })
+				SNew(SBorder).BorderImage(FAppStyle::GetBrush("Brushes.Recessed")).Padding(0.0f)
+				[
+					SNew(SScaleBox).Stretch(EStretch::ScaleToFit)
+					[
+						SNew(SImage)
+						.Image_Lambda([this]() -> const FSlateBrush* { return Screenshot.Get(); })
+						.Visibility_Lambda([this] { return Screenshot ? EVisibility::HitTestInvisible : EVisibility::Collapsed; })
+					]
+				]
 			]
 		]
-		+ SVerticalBox::Slot().AutoHeight().Padding(8.0f, 0.0f)
+		+ SScrollBox::Slot().Padding(12.0f, 12.0f, 12.0f, 0.0f)
+		[
+			SNew(SHorizontalBox)
+			+ SHorizontalBox::Slot().FillWidth(1.0f).VAlign(VAlign_Center)
+			[
+				SNew(STextBlock).Font(FCoreStyle::GetDefaultFontStyle("Bold", 13)).OverflowPolicy(ETextOverflowPolicy::Ellipsis).Text(this, &SReprologBookmarks::GetTitle)
+			]
+			+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center).Padding(8.0f, 0.0f, 0.0f, 0.0f)
+			[
+				SNew(STextBlock).ColorAndOpacity(FSlateColor::UseSubduedForeground()).Text(this, &SReprologBookmarks::GetTime)
+			]
+		]
+		+ SScrollBox::Slot().Padding(12.0f, 10.0f, 12.0f, 0.0f)
 		[
 			SNew(SWrapBox).UseAllottedSize(true).InnerSlotPadding(FVector2D(4.0, 4.0))
 			+ SWrapBox::Slot()
@@ -174,39 +261,49 @@ TSharedRef<SWidget> SReprologBookmarks::MakeDetails()
 			[
 				SNew(SButton).Text(LOCTEXT("PlayHere", "Play from Here")).ToolTipText(this, &SReprologBookmarks::GetPlayToolTip).IsEnabled(this, &SReprologBookmarks::CanGo).OnClicked(this, &SReprologBookmarks::OnPlay)
 			]
-			+ SWrapBox::Slot()
+			+ SWrapBox::Slot().VAlign(VAlign_Center)
 			[
-				SNew(SButton).Text(LOCTEXT("Copy", "Copy BugItGo")).ToolTipText(LOCTEXT("CopyTip", "Copies a console command that goes to this place in the open map.")).IsEnabled_Lambda(HasSelection).OnClicked(this, &SReprologBookmarks::OnCopy)
+				MakeIconButton("GenericCommands.Copy", LOCTEXT("CopyTip", "Copy BugItGo: a console command that goes to this place in the open map."), &SReprologBookmarks::OnCopy)
 			]
-			+ SWrapBox::Slot()
+			+ SWrapBox::Slot().VAlign(VAlign_Center)
 			[
-				SNew(SButton).Text(LOCTEXT("Show", "Show File")).IsEnabled_Lambda(HasSelection).OnClicked(this, &SReprologBookmarks::OnShowFile)
+				MakeIconButton("Icons.FolderOpen", LOCTEXT("ShowTip", "Show the bookmark's files."), &SReprologBookmarks::OnShowFile)
 			]
-			+ SWrapBox::Slot()
+			+ SWrapBox::Slot().VAlign(VAlign_Center)
 			[
-				SNew(SButton).Text(LOCTEXT("Delete", "Delete")).IsEnabled_Lambda(HasSelection).OnClicked(this, &SReprologBookmarks::OnDelete)
+				MakeIconButton("Icons.Delete", LOCTEXT("DeleteTip", "Delete this bookmark."), &SReprologBookmarks::OnDelete)
 			]
 		]
-		+ SVerticalBox::Slot().AutoHeight().MaxHeight(90.0f).Padding(8.0f, 8.0f, 8.0f, 0.0f)
+		+ SScrollBox::Slot().Padding(12.0f, 10.0f, 12.0f, 0.0f)
 		[
-			SAssignNew(NoteBox, SMultiLineEditableTextBox)
-			.HintText(LOCTEXT("NoteHint", "Note: what went wrong?"))
-			.AutoWrapText(true)
-			.OnTextCommitted_Lambda([this](const FText&, ETextCommit::Type) { SaveNote(); })
-		]
-		+ SVerticalBox::Slot().FillHeight(0.35f).Padding(8.0f)
-		[
-			SNew(SScrollBox)
-			+ SScrollBox::Slot()
+			SNew(SBox).MinDesiredHeight(48.0f).MaxDesiredHeight(120.0f)
 			[
-				SNew(STextBlock).AutoWrapText(true).Text(this, &SReprologBookmarks::GetDetails)
+				SAssignNew(NoteBox, SMultiLineEditableTextBox)
+				.HintText(LOCTEXT("NoteHint", "Note: what went wrong?"))
+				.AutoWrapText(true)
+				.OnTextCommitted_Lambda([this](const FText&, ETextCommit::Type) { SaveNote(); })
 			]
-		];
-}
-
-TSharedRef<ITableRow> SReprologBookmarks::MakeRow(FItem Item, const TSharedRef<STableViewBase>& Owner)
-{
-	return SNew(SBookmarkRow, Owner, Item);
+		]
+		+ SScrollBox::Slot().Padding(12.0f, 10.0f, 12.0f, 8.0f)
+		[
+			SAssignNew(Info, SGridPanel).FillColumn(1, 1.0f)
+		]
+		+ SScrollBox::Slot().Padding(4.0f, 0.0f, 12.0f, 12.0f)
+		[
+			SNew(SExpandableArea)
+			.InitiallyCollapsed(true)
+			.BorderImage(FAppStyle::GetBrush("NoBorder"))
+			.BodyBorderImage(FAppStyle::GetBrush("NoBorder"))
+			.HeaderContent()
+			[
+				SNew(STextBlock).Text(LOCTEXT("More", "More"))
+			]
+			.BodyContent()
+			[
+				SAssignNew(MoreInfo, SGridPanel).FillColumn(1, 1.0f)
+			]
+		]
+	];
 }
 
 TArray<FString> SReprologBookmarks::FindFiles() const
@@ -219,6 +316,11 @@ TArray<FString> SReprologBookmarks::FindFiles() const
 
 void SReprologBookmarks::Update()
 {
+	for (const FString& Id : MissingThumbnails)
+	{
+		Thumbnails.Remove(Id);
+	}
+	MissingThumbnails.Reset();
 	if (FindFiles() != KnownFiles)
 	{
 		Refresh();
@@ -232,25 +334,48 @@ void SReprologBookmarks::Update()
 void SReprologBookmarks::Refresh()
 {
 	SaveNote();
-	const FString SelectedId = Selected ? Selected->Id : FString();
 	KnownFiles = FindFiles();
-	Items.Reset();
+	AllItems.Reset();
+	TSet<FString> Ids;
 	for (const TSharedRef<FReprologBookmark>& Bookmark : ReprologBookmarkActions::LoadAll(Directory))
 	{
-		Items.Add(Bookmark);
+		AllItems.Add(Bookmark);
+		Ids.Add(Bookmark->Id);
 	}
+	for (auto It = Thumbnails.CreateIterator(); It; ++It)
+	{
+		if (!Ids.Contains(It.Key()))
+		{
+			It.RemoveCurrent();
+		}
+	}
+	ShowMatches();
+}
+
+void SReprologBookmarks::SetSearch(const FString& InSearch)
+{
+	SaveNote();
+	Search = InSearch;
+	ShowMatches();
+}
+
+void SReprologBookmarks::ShowMatches()
+{
+	const FString SelectedId = Selected ? Selected->Id : FString();
+	Items = AllItems.FilterByPredicate([this](const FItem& Item) { return ReprologBookmarkActions::Matches(*Item, Search); });
 	List->RequestListRefresh();
 
 	const FItem* Same = Items.FindByPredicate([&SelectedId](const FItem& Item) { return Item->Id == SelectedId; });
-	Selected = nullptr;
-	if (Same || !Items.IsEmpty())
+	if (Items.IsEmpty())
 	{
-		List->SetSelection(Same ? *Same : Items[0]);
+		List->ClearSelection();
+		OnSelected(nullptr, ESelectInfo::Direct);
 	}
 	else
 	{
-		List->ClearSelection();
-		Screenshot = nullptr;
+		const FItem Next = Same ? *Same : Items[0];
+		List->SetSelection(Next);
+		OnSelected(Next, ESelectInfo::Direct);
 	}
 }
 
@@ -264,6 +389,7 @@ void SReprologBookmarks::OnSelected(FItem Item, ESelectInfo::Type SelectInfo)
 	Selected = Item;
 	NoteBox->SetText(FText::FromString(Selected ? Selected->Note : FString()));
 	LoadScreenshot();
+	FillInfo();
 }
 
 void SReprologBookmarks::SaveNote()
@@ -292,35 +418,124 @@ void SReprologBookmarks::LoadScreenshot()
 	if (!File.IsEmpty() && !bScreenshotMissing && FImageUtils::LoadImage(*File, Image))
 	{
 		Image.ChangeFormat(ERawImageFormat::BGRA8, EGammaSpace::sRGB);
-		// The renderer keeps textures by name.
-		static int32 Serial = 0;
-		Screenshot = FSlateDynamicImageBrush::CreateWithImageData(FName(TEXT("ReprologBookmark"), ++Serial), FVector2D(Image.SizeX, Image.SizeY), TArray<uint8>(Image.RawData));
+		Screenshot = MakeBrush(Image);
 	}
 }
 
-FText SReprologBookmarks::GetDetails() const
+const FSlateBrush* SReprologBookmarks::GetThumbnail(const FReprologBookmark& Bookmark)
 {
+	if (const TSharedPtr<FSlateDynamicImageBrush>* Found = Thumbnails.Find(Bookmark.Id))
+	{
+		return Found->Get();
+	}
+	Thumbnails.Add(Bookmark.Id);
+	const FString File = ReprologBookmarkActions::GetScreenshotFile(Directory, Bookmark);
+	if (File.IsEmpty())
+	{
+		return nullptr;
+	}
+	if (!IFileManager::Get().FileExists(*File))
+	{
+		MissingThumbnails.Add(Bookmark.Id);
+		return nullptr;
+	}
+	Async(EAsyncExecution::ThreadPool, [File, Id = Bookmark.Id, WeakThis = TWeakPtr<SReprologBookmarks>(SharedThis(this))]
+	{
+		FImage Full;
+		if (!FImageUtils::LoadImage(*File, Full) || Full.SizeX <= 0 || Full.SizeY <= 0)
+		{
+			return;
+		}
+		// Twice the size on screen, for high DPI monitors. What does not fit the shape is cut off on both sides.
+		const int32 Width = FMath::RoundToInt32(ThumbnailWidth * 2.0f);
+		const int32 Height = FMath::RoundToInt32(ThumbnailHeight * 2.0f);
+		const double Scale = FMath::Max(static_cast<double>(Width) / Full.SizeX, static_cast<double>(Height) / Full.SizeY);
+		FImage Scaled;
+		FImageCore::ResizeImageAllocDest(Full, Scaled, FMath::Max(Width, FMath::RoundToInt32(Full.SizeX * Scale)), FMath::Max(Height, FMath::RoundToInt32(Full.SizeY * Scale)), ERawImageFormat::BGRA8, EGammaSpace::sRGB);
+		FImage Small(Width, Height, ERawImageFormat::BGRA8, EGammaSpace::sRGB);
+		const int32 Left = (Scaled.SizeX - Width) / 2;
+		const int32 Top = (Scaled.SizeY - Height) / 2;
+		for (int32 Y = 0; Y < Height; ++Y)
+		{
+			FMemory::Memcpy(&Small.AsBGRA8()[static_cast<int64>(Y) * Width], &Scaled.AsBGRA8()[static_cast<int64>(Top + Y) * Scaled.SizeX + Left], Width * sizeof(FColor));
+		}
+		AsyncTask(ENamedThreads::GameThread, [Small = MoveTemp(Small), Id, WeakThis]
+		{
+			if (const TSharedPtr<SReprologBookmarks> This = WeakThis.Pin())
+			{
+				if (TSharedPtr<FSlateDynamicImageBrush>* Found = This->Thumbnails.Find(Id))
+				{
+					*Found = MakeBrush(Small);
+				}
+			}
+		});
+	});
+	return nullptr;
+}
+
+void SReprologBookmarks::FillInfo()
+{
+	Info->ClearChildren();
+	MoreInfo->ClearChildren();
 	if (!Selected)
 	{
-		return FText::GetEmpty();
+		return;
 	}
-	TArray<FString> Lines;
-	Lines.Add(FString::Printf(TEXT("Map: %s"), *Selected->Map));
-	Lines.Add(FString::Printf(TEXT("Game time: %.1f s, frame %lld"), Selected->GameTime, Selected->Frame));
+	int32 Row = 0;
+	AddInfo(*Info, Row, LOCTEXT("GameTime", "Game time"), FString::Printf(TEXT("%.1f s"), Selected->GameTime));
 	if (!Selected->PawnClass.IsEmpty())
 	{
-		Lines.Add(FString::Printf(TEXT("Pawn: %s at X=%.0f Y=%.0f Z=%.0f"), *FPackageName::ObjectPathToObjectName(Selected->PawnClass), Selected->PawnLocation.X, Selected->PawnLocation.Y, Selected->PawnLocation.Z));
+		AddInfo(*Info, Row, LOCTEXT("PawnLocation", "Pawn location"), ToText(Selected->PawnLocation));
 	}
 	for (const FReprologBookmarkValue& Value : Selected->Values)
 	{
-		Lines.Add(FString::Printf(TEXT("%s: %s (%s)"), *Value.Name, *Value.Value, *Value.Owner));
+		AddInfo(*Info, Row, FText::FromString(Value.Name), Value.Value, Value.Owner);
 	}
 	for (const TPair<FString, FString>& Context : Selected->Contexts)
 	{
-		Lines.Add(FString::Printf(TEXT("%s: %s"), *Context.Key, *Context.Value));
+		AddInfo(*Info, Row, FText::FromString(Context.Key), Context.Value);
 	}
-	Lines.Add(FString::Printf(TEXT("Engine %s, %s, project version %s"), *Selected->Engine, *Selected->Build, *Selected->ProjectVersion));
-	return FText::FromString(FString::Join(Lines, TEXT("\n")));
+
+	Row = 0;
+	AddInfo(*MoreInfo, Row, LOCTEXT("MapPath", "Map"), Selected->Map);
+	if (!Selected->PawnClass.IsEmpty())
+	{
+		AddInfo(*MoreInfo, Row, LOCTEXT("PawnClass", "Pawn class"), FPackageName::ObjectPathToObjectName(Selected->PawnClass), Selected->PawnClass);
+	}
+	AddInfo(*MoreInfo, Row, LOCTEXT("CameraLocation", "Camera location"), ToText(Selected->CameraLocation));
+	AddInfo(*MoreInfo, Row, LOCTEXT("Frame", "Frame"), LexToString(Selected->Frame));
+	AddInfo(*MoreInfo, Row, LOCTEXT("ProjectVersion", "Project version"), Selected->ProjectVersion);
+	AddInfo(*MoreInfo, Row, LOCTEXT("Build", "Build"), Selected->Build);
+	AddInfo(*MoreInfo, Row, LOCTEXT("Engine", "Engine"), Selected->Engine);
+}
+
+FOptionalSize SReprologBookmarks::GetScreenshotHeight() const
+{
+	if (!Screenshot || !Details)
+	{
+		return 0.0f;
+	}
+	// As wide as the panel, but never so tall that the buttons are out of sight.
+	const auto Panel = Details->GetTickSpaceGeometry().GetLocalSize();
+	const auto Image = Screenshot->GetImageSize();
+	return static_cast<float>(FMath::Min(Panel.X * Image.Y / Image.X, Panel.Y * 0.6));
+}
+
+FText SReprologBookmarks::GetEmptyText() const
+{
+	return AllItems.IsEmpty()
+		? FText::Format(LOCTEXT("Empty", "No bookmarks yet. Press {0} while the game is running."), GetDefault<UReprologSettings>()->BookmarkKey.GetDisplayName())
+		: LOCTEXT("NoMatch", "No bookmark matches the search.");
+}
+
+FText SReprologBookmarks::GetTitle() const
+{
+	return Selected ? FText::FromString(FPackageName::GetShortName(Selected->Map)) : FText::GetEmpty();
+}
+
+FText SReprologBookmarks::GetTime() const
+{
+	return Selected ? FText::AsDateTime(Selected->CreatedUtc, EDateTimeStyle::Medium, EDateTimeStyle::Short) : FText::GetEmpty();
 }
 
 bool SReprologBookmarks::CanGo() const

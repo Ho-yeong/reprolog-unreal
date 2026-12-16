@@ -2,6 +2,7 @@
 
 #include "ReprologBookmarkActions.h"
 
+#include "Algo/AllOf.h"
 #include "Editor.h"
 #include "Engine/World.h"
 #include "FileHelpers.h"
@@ -72,6 +73,33 @@ TArray<TSharedRef<FReprologBookmark>> ReprologBookmarkActions::LoadAll(const FSt
 	}
 	Bookmarks.Sort([](const TSharedRef<FReprologBookmark>& A, const TSharedRef<FReprologBookmark>& B) { return A->CreatedUtc > B->CreatedUtc; });
 	return Bookmarks;
+}
+
+bool ReprologBookmarkActions::Matches(const FReprologBookmark& Bookmark, const FString& Search)
+{
+	TArray<FString> Words;
+	Search.ParseIntoArrayWS(Words);
+	const FString Name = FPackageName::GetShortName(Bookmark.Map);
+	return Algo::AllOf(Words, [&](const FString& Word) { return Name.Contains(Word) || Bookmark.Note.Contains(Word); });
+}
+
+FText ReprologBookmarkActions::GetAge(const FDateTime& CreatedUtc, const FDateTime& NowUtc)
+{
+	const FTimespan Age = NowUtc - CreatedUtc;
+	// Bookmarks from another computer can be ahead of this one's clock.
+	if (Age < FTimespan::Zero() || Age >= FTimespan::FromDays(1.0))
+	{
+		return FText::AsDateTime(CreatedUtc, EDateTimeStyle::Medium, EDateTimeStyle::Short);
+	}
+	if (Age < FTimespan::FromMinutes(1.0))
+	{
+		return LOCTEXT("JustNow", "Just now");
+	}
+	if (Age < FTimespan::FromHours(1.0))
+	{
+		return FText::Format(LOCTEXT("MinutesAgo", "{0} min ago"), FMath::FloorToInt32(Age.GetTotalMinutes()));
+	}
+	return FText::Format(LOCTEXT("HoursAgo", "{0} h ago"), FMath::FloorToInt32(Age.GetTotalHours()));
 }
 
 FText ReprologBookmarkActions::GetProblem(const FReprologBookmark& Bookmark)

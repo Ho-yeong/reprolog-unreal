@@ -57,6 +57,15 @@ bool FReprologBookmarkWindowTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("The rest is kept"), Loaded.Values.Num(), 1);
 	TestFalse(TEXT("Note for a missing bookmark"), ReprologBookmarkActions::SetNote(Directory, TEXT("none"), TEXT("x")));
 
+	TestTrue(TEXT("Search: words from the map and the note, any case"), ReprologBookmarkActions::Matches(Loaded, TEXT(" door TEMPLATE_")));
+	TestTrue(TEXT("Search: nothing"), ReprologBookmarkActions::Matches(Loaded, TEXT(" ")));
+	TestFalse(TEXT("Search: one word is missing"), ReprologBookmarkActions::Matches(Loaded, TEXT("door window")));
+	const FDateTime Now(2026, 1, 1, 12);
+	TestEqual(TEXT("Age: seconds"), ReprologBookmarkActions::GetAge(Now - FTimespan::FromSeconds(59.0), Now).ToString(), FString(TEXT("Just now")));
+	TestEqual(TEXT("Age: minutes"), ReprologBookmarkActions::GetAge(Now - FTimespan::FromMinutes(59.9), Now).ToString(), FString(TEXT("59 min ago")));
+	TestEqual(TEXT("Age: hours"), ReprologBookmarkActions::GetAge(Now - FTimespan::FromHours(23.9), Now).ToString(), FString(TEXT("23 h ago")));
+	TestFalse(TEXT("Age: the clock of another computer"), ReprologBookmarkActions::GetAge(Now + FTimespan::FromHours(1.0), Now).ToString().Contains(TEXT("ago")));
+
 	// Opens another map and moves the camera.
 	FAutomationEditorCommonUtils::CreateNewMap();
 	TestFalse(TEXT("Missing map has a reason"), ReprologBookmarkActions::GetProblem(Second).IsEmpty());
@@ -72,6 +81,12 @@ bool FReprologBookmarkWindowTest::RunTest(const FString& Parameters)
 	// The window itself, with the files above.
 	const TSharedRef<SReprologBookmarks> Window = SNew(SReprologBookmarks).Directory(Directory);
 	Window->SlatePrepass(1.0f);
+	Window->SetSearch(TEXT("door"));
+	TestEqual(TEXT("Search shows one"), Window->GetNumShown(), 1);
+	Window->SetSearch(TEXT("nothing like this"));
+	TestEqual(TEXT("Search shows none"), Window->GetNumShown(), 0);
+	Window->SetSearch(FString());
+	TestEqual(TEXT("Both are shown"), Window->GetNumShown(), 2);
 	if (!GUsingNullRHI)
 	{
 		// The screenshot is written after the bookmark. The window must not need to be opened again.

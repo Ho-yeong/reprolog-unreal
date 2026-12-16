@@ -6,6 +6,7 @@
 #include "Widgets/SCompoundWidget.h"
 #include "Widgets/Views/SListView.h"
 
+class SGridPanel;
 class SMultiLineEditableTextBox;
 class SSplitter;
 struct FReprologBookmark;
@@ -30,21 +31,36 @@ public:
 	/** Picks up files that appeared or disappeared since the last time. */
 	void Update();
 
+	/** Shows only the bookmarks that match. */
+	void SetSearch(const FString& InSearch);
+
+	int32 GetNumShown() const { return Items.Num(); }
 	bool HasScreenshot() const { return Screenshot.IsValid(); }
 
 private:
 	using FItem = TSharedPtr<FReprologBookmark>;
 
-	TSharedRef<ITableRow> MakeRow(FItem Item, const TSharedRef<STableViewBase>& Owner);
+	TSharedRef<SWidget> MakeList();
 	TSharedRef<SWidget> MakeDetails();
+	TSharedRef<SWidget> MakeIconButton(FName Icon, const FText& ToolTip, FReply (SReprologBookmarks::*OnClicked)());
+	TSharedRef<ITableRow> MakeRow(FItem Item, const TSharedRef<STableViewBase>& Owner);
 	TArray<FString> FindFiles() const;
+	void ShowMatches();
 	void OnSelected(FItem Item, ESelectInfo::Type SelectInfo);
 	void SaveNote();
 	void LoadScreenshot();
-	FText GetDetails() const;
+	void FillInfo();
+
+	/** The small picture for the list. Starts reading it on a worker thread the first time. */
+	const FSlateBrush* GetThumbnail(const FReprologBookmark& Bookmark);
+
+	FOptionalSize GetScreenshotHeight() const;
+	FText GetEmptyText() const;
+	FText GetTitle() const;
+	FText GetTime() const;
 	FText GetGoToolTip() const;
-	bool CanGo() const;
 	FText GetPlayToolTip() const;
+	bool CanGo() const;
 	FReply OnGo();
 	FReply OnPlay();
 	FReply OnCopy();
@@ -52,14 +68,23 @@ private:
 	FReply OnDelete();
 
 	FString Directory;
+	FString Search;
 	TArray<FString> KnownFiles;
+	TArray<FItem> AllItems;
 	TArray<FItem> Items;
 	FItem Selected;
-	TSharedPtr<SListView<FItem>> List;
-	TSharedPtr<SMultiLineEditableTextBox> NoteBox;
 	TSharedPtr<SSplitter> Splitter;
+	TSharedPtr<SListView<FItem>> List;
+	TSharedPtr<SWidget> Details;
+	TSharedPtr<SMultiLineEditableTextBox> NoteBox;
+	TSharedPtr<SGridPanel> Info;
+	TSharedPtr<SGridPanel> MoreInfo;
 	TSharedPtr<FSlateDynamicImageBrush> Screenshot;
 
-	/** The bookmark names a screenshot that is not on disk yet. It is written a moment after the bookmark. */
+	/** By bookmark ID. Empty while the picture is being read, or when it cannot be read. */
+	TMap<FString, TSharedPtr<FSlateDynamicImageBrush>> Thumbnails;
+
+	/** Bookmarks whose screenshot was not on disk. It is written a moment after the bookmark. */
+	TSet<FString> MissingThumbnails;
 	bool bScreenshotMissing = false;
 };

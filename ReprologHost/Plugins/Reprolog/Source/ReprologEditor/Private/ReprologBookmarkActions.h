@@ -11,6 +11,12 @@ namespace ReprologBookmarkActions
 	/** Every readable bookmark in the directory, newest first. */
 	TArray<TSharedRef<FReprologBookmark>> LoadAll(const FString& Directory);
 
+	/** True when every word is in the map's name or the note. Upper and lower case are the same. */
+	bool Matches(const FReprologBookmark& Bookmark, const FString& Search);
+
+	/** "5 min ago" for the last day, the date and time before that. */
+	FText GetAge(const FDateTime& CreatedUtc, const FDateTime& NowUtc);
+
 	/** Empty when the bookmark can be opened in the level editor, otherwise the reason it cannot. */
 	FText GetProblem(const FReprologBookmark& Bookmark);
 
