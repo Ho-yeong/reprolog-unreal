@@ -37,9 +37,11 @@ private:
 	void BindPlayer(APlayerController& Player);
 	void BindAction(UEnhancedInputComponent& Component, const APlayerController& Player, const UInputAction& Action) const;
 	void UnbindAll();
+	void Stop();
 
 	FReprologWriter& Writer;
 	TArray<FPlayerBinding> Bindings;
 	TSet<FSoftObjectPath> MissingActions;
 	FTSTicker::FDelegateHandle TickHandle;
+	FDelegateHandle ExitHandle;
 };

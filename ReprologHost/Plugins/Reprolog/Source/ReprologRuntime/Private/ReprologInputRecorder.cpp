@@ -10,6 +10,7 @@
 #include "GameFramework/PlayerController.h"
 #include "HAL/PlatformTime.h"
 #include "InputAction.h"
+#include "Misc/CoreDelegates.h"
 #include "ReprologLog.h"
 #include "ReprologSettings.h"
 #include "ReprologWorldFields.h"
@@ -75,9 +76,17 @@ FReprologInputRecorder::FReprologInputRecorder(FReprologWriter& InWriter)
 	: Writer(InWriter)
 {
 	TickHandle = FTSTicker::GetCoreTicker().AddTicker(FTickerDelegate::CreateRaw(this, &FReprologInputRecorder::Tick), 0.1f);
+	// At exit the engine destroys all objects before it shuts this module down. The components must be released before that.
+	ExitHandle = FCoreDelegates::OnEnginePreExit.AddRaw(this, &FReprologInputRecorder::Stop);
 }
 
 FReprologInputRecorder::~FReprologInputRecorder()
+{
+	FCoreDelegates::OnEnginePreExit.Remove(ExitHandle);
+	Stop();
+}
+
+void FReprologInputRecorder::Stop()
 {
 	FTSTicker::GetCoreTicker().RemoveTicker(TickHandle);
 	UnbindAll();
