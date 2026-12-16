@@ -13,6 +13,16 @@ A bookmark holds:
 
 Bookmarks are saved in `Saved/Reprolog/Bookmarks`, one `.json` file and one `.png` file each. Nothing is sent anywhere.
 
+## Looking at bookmarks
+
+Open **Tools > Reprolog Bookmarks** in the editor. Select a bookmark to see its screenshot and details.
+
+- **Go to Location** opens the map, after asking about unsaved changes, and moves the level viewport to what the player saw. In a World Partition map the area around it is loaded. Double-clicking a bookmark does the same. Stop Play In Editor first.
+- **Note** is saved when you click somewhere else.
+- **Copy BugItGo** copies a console command for the same place.
+- **Show File** opens the folder with the bookmark's files. To share a bookmark, send both files. Put files you receive in `Saved/Reprolog/Bookmarks` and they appear in the list.
+- **Delete** removes the bookmark and its screenshot for good.
+
 ## Good to know
 
 - The key works while the game viewport, or a menu inside it, has the keyboard focus. Click the viewport first if you were working in another editor panel.

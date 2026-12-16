@@ -1,0 +1,94 @@
+// Copyright 2026 STUDIO3F. Licensed under the Apache License, Version 2.0.
+
+#include "Editor.h"
+#include "Engine/World.h"
+#include "Framework/Docking/TabManager.h"
+#include "HAL/FileManager.h"
+#include "LevelEditorViewport.h"
+#include "Misc/AutomationTest.h"
+#include "Misc/Paths.h"
+#include "ReprologBookmark.h"
+#include "ReprologBookmarkActions.h"
+#include "RHI.h"
+#include "SReprologBookmarks.h"
+#include "Tests/AutomationCommon.h"
+#include "Tests/AutomationEditorCommon.h"
+#include "ToolMenus.h"
+#include "Widgets/Docking/SDockTab.h"
+
+#if WITH_DEV_AUTOMATION_TESTS
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FReprologBookmarkWindowTest, "Reprolog.BookmarkWindow", EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FReprologBookmarkWindowTest::RunTest(const FString& Parameters)
+{
+	const FString Directory = FPaths::ConvertRelativePathToFull(FPaths::ProjectIntermediateDir() / TEXT("ReprologBookmarkWindowTest"));
+	IFileManager::Get().DeleteDirectory(*Directory, false, true);
+
+	FReprologBookmark First;
+	First.Id = TEXT("20260101-000000-000");
+	First.CreatedUtc = FDateTime(2026, 1, 1);
+	First.Map = TEXT("/Engine/Maps/Templates/Template_Default");
+	First.CameraLocation = FVector(123.0, 456.0, 789.0);
+	First.CameraRotation = FRotator(-20.0, 70.0, 0.0);
+	First.Screenshot = TEXT("../../outside.png");
+	First.Values.Add({ TEXT("Health"), TEXT("75.00"), TEXT("Player") });
+	TestTrue(TEXT("Save first"), First.Save(Directory));
+	FReprologBookmark Second = First;
+	Second.Id = TEXT("20260102-000000-000");
+	Second.CreatedUtc = FDateTime(2026, 1, 2);
+	Second.Map = TEXT("/Game/NoSuchMap");
+	TestTrue(TEXT("Save second"), Second.Save(Directory));
+
+	TArray<TSharedRef<FReprologBookmark>> All = ReprologBookmarkActions::LoadAll(Directory);
+	if (!TestEqual(TEXT("Both load"), All.Num(), 2))
+	{
+		return false;
+	}
+	TestEqual(TEXT("Newest first"), All[0]->Id, Second.Id);
+	TestEqual(TEXT("Screenshot stays in the directory"), ReprologBookmarkActions::GetScreenshotFile(Directory, First), Directory / TEXT("outside.png"));
+
+	TestTrue(TEXT("Note"), ReprologBookmarkActions::SetNote(Directory, First.Id, TEXT("Door does not open")));
+	FReprologBookmark Loaded;
+	FReprologBookmark::Load(Directory / First.Id + TEXT(".json"), Loaded);
+	TestEqual(TEXT("Note is saved"), Loaded.Note, FString(TEXT("Door does not open")));
+	TestEqual(TEXT("The rest is kept"), Loaded.Values.Num(), 1);
+	TestFalse(TEXT("Note for a missing bookmark"), ReprologBookmarkActions::SetNote(Directory, TEXT("none"), TEXT("x")));
+
+	// Opens another map and moves the camera.
+	FAutomationEditorCommonUtils::CreateNewMap();
+	TestFalse(TEXT("Missing map has a reason"), ReprologBookmarkActions::GetProblem(Second).IsEmpty());
+	TestFalse(TEXT("Missing map is not opened"), ReprologBookmarkActions::GoTo(Second));
+	TestTrue(TEXT("Go"), ReprologBookmarkActions::GoTo(First));
+	TestEqual(TEXT("Map is open"), GEditor->GetEditorWorldContext().World()->GetOutermost()->GetName(), First.Map);
+	const FLevelEditorViewportClient* const* Viewport = GEditor->GetLevelViewportClients().FindByPredicate([&First](const FLevelEditorViewportClient* Client)
+	{
+		return Client->GetViewLocation().Equals(First.CameraLocation, 0.1) && Client->GetViewRotation().Equals(First.CameraRotation, 0.1);
+	});
+	TestNotNull(TEXT("Camera"), Viewport);
+
+	// The window itself, with the files above.
+	const TSharedRef<SReprologBookmarks> Window = SNew(SReprologBookmarks).Directory(Directory);
+	Window->SlatePrepass(1.0f);
+	TestTrue(TEXT("Delete"), ReprologBookmarkActions::Delete(Directory, First));
+	Window->Refresh();
+	TestEqual(TEXT("One is left"), ReprologBookmarkActions::LoadAll(Directory).Num(), 1);
+
+	// The menu entry and the tab.
+	UToolMenu* Menu = UToolMenus::Get()->FindMenu(TEXT("LevelEditor.MainMenu.Tools"));
+	FToolMenuSection* Section = Menu ? Menu->FindSection(TEXT("Reprolog")) : nullptr;
+	TestTrue(TEXT("Menu entry"), Section && Section->FindEntry(TEXT("ReprologBookmarks")));
+	// The engine cannot open windows without a renderer.
+	if (!GUsingNullRHI)
+	{
+		const TSharedPtr<SDockTab> Tab = FGlobalTabmanager::Get()->TryInvokeTab(FTabId(TEXT("ReprologBookmarks")));
+		if (TestTrue(TEXT("Tab opens"), Tab.IsValid()))
+		{
+			Tab->RequestCloseTab();
+		}
+	}
+	IFileManager::Get().DeleteDirectory(*Directory, false, true);
+	return true;
+}
+
+#endif

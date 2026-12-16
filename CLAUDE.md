@@ -77,6 +77,7 @@ Event/Context를 일반 `BlueprintCallable` 함수로 만들지 않는다. `Deve
   - JSON: `format_v` 1, `id`, `created`(UTC), `q`, `note`, `map`, `game_time`, `frame`, `pawn_class`, `pawn_pos`, `pawn_rot`, `cam_pos`, `cam_rot`, `cam_fov`, `bugitgo`(폰 위치와 시점 방향, 엔진 BugIt과 같은 형식), `values`, `contexts`, `engine`, `build`, `project_version`, `screenshot`(없으면 빈 값). 폰이 없으면 `pawn_*`도 없다.
   - 키는 Slate 입력 전처리기로 이 앱 안의 키만 받아 북마크 키와 비교하고, 게임 뷰포트에 포커스가 있을 때만 저장한다. 다른 키는 남기지 않는다.
   - 메모는 게임 중이 아니라 에디터 목록에서 적는다.
+  - 목록 창은 에디터 메뉴 Tools > Reprolog Bookmarks. 이동은 맵을 열고(저장 안 한 것은 물어봄) 레벨 뷰포트를 북마크의 카메라 위치로 옮긴다. World Partition 맵은 그 주변을 불러온다. 다른 사람이 준 북마크 파일도 읽으므로 스크린샷 경로는 파일 이름만 쓴다.
 - 자동 기록: `LogReprolog` 줄. 빙의, 사망, 데미지, 맵 이동, 위젯, 저장, GC, 히치. 앱이 없어도 쓴다. 멀티플레이면 줄 끝에 `[server]`, `[client N]`이 붙는다.
   - 빙의·데미지·사망은 플레이어가 빙의한 폰만. 데미지는 엔진 `ApplyDamage` 계열만 보인다(서버에서만). 다른 방식의 데미지·사망은 아래 "플레이어 값"이나 Reprolog Event 노드로 남긴다.
   - 저장은 `Saved/SaveGames`의 `.sav`가 바뀐 것을 1초마다 작업 스레드에서 확인한다. 불러오기는 엔진에 알림이 없어 Reprolog Event 노드로 남기게 안내한다.
