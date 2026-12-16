@@ -10,6 +10,7 @@
 #include "HAL/PlatformTime.h"
 #include "Misc/App.h"
 #include "Misc/CoreDelegates.h"
+#include "ReprologLog.h"
 #include "ReprologSettings.h"
 #include "ReprologWorldFields.h"
 #include "ReprologWriter.h"
@@ -53,7 +54,10 @@ FReprologSampler::~FReprologSampler()
 
 void FReprologSampler::OnEndFrame()
 {
-	if (!Writer.IsListening() || !GEngine)
+	// Hitches are also logged while the app is not running.
+	const UReprologSettings& Settings = *GetDefault<UReprologSettings>();
+	const bool bListening = Writer.IsListening();
+	if (!GEngine || (!bListening && !Settings.bLogHitches))
 	{
 		LastFrameCycles = 0;
 		return;
@@ -87,13 +91,24 @@ void FReprologSampler::OnEndFrame()
 
 	const double FrameMs = FPlatformTime::ToMilliseconds64(Now - LastFrameCycles);
 	LastFrameCycles = Now;
-	WorstFrameMs = FMath::Max(WorstFrameMs, FrameMs);
-	++FramesSinceSample;
-
-	if (FrameMs >= GetDefault<UReprologSettings>()->HitchThresholdMs)
+	if (FrameMs >= Settings.HitchThresholdMs)
 	{
+		if (Settings.bLogHitches)
+		{
+			UE_LOG(LogReprolog, Log, TEXT("Hitch: %.2f ms"), FrameMs);
+		}
 		WriteHitch(*Worlds[0], FrameMs);
 	}
+
+	if (!bListening)
+	{
+		LastSampleCycles = Now;
+		WorstFrameMs = 0.0;
+		FramesSinceSample = 0;
+		return;
+	}
+	WorstFrameMs = FMath::Max(WorstFrameMs, FrameMs);
+	++FramesSinceSample;
 
 	const double ElapsedMs = FPlatformTime::ToMilliseconds64(Now - LastSampleCycles);
 	if (ElapsedMs >= SampleIntervalMs)

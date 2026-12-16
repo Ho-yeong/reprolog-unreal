@@ -9,6 +9,6 @@ public class ReprologRuntime : ModuleRules
 		PCHUsage = PCHUsageMode.UseExplicitOrSharedPCHs;
 
 		PublicDependencyModuleNames.AddRange(new string[] { "Core", "CoreUObject", "DeveloperSettings", "InputCore", "Json" });
-		PrivateDependencyModuleNames.AddRange(new string[] { "Engine", "EngineSettings", "EnhancedInput", "Projects" });
+		PrivateDependencyModuleNames.AddRange(new string[] { "Engine", "EngineSettings", "EnhancedInput", "Projects", "UMG" });
 	}
 }

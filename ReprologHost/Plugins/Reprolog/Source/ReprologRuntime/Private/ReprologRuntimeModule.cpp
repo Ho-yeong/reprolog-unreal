@@ -5,6 +5,7 @@
 #include "Misc/CoreDelegates.h"
 #include "Misc/Paths.h"
 #include "Modules/ModuleManager.h"
+#include "ReprologEventLog.h"
 #include "ReprologInputRecorder.h"
 #include "ReprologLog.h"
 #include "ReprologNodeLibrary.h"
@@ -41,6 +42,9 @@ public:
 		WorldEvents = MakeUnique<FReprologWorldEvents>(*GReprologWriter);
 		InputRecorder = MakeUnique<FReprologInputRecorder>(*GReprologWriter);
 		Sampler = MakeUnique<FReprologSampler>(*GReprologWriter);
+		EventLog = NewObject<UReprologEventLog>();
+		EventLog->AddToRoot();
+		EventLog->Start();
 		// Context values belong to one play session.
 		EndPlayHandle = FGameDelegates::Get().GetEndPlayMapDelegate().AddStatic(&UReprologNodeLibrary::ClearContexts);
 
@@ -51,6 +55,13 @@ public:
 	virtual void ShutdownModule() override
 	{
 		FGameDelegates::Get().GetEndPlayMapDelegate().Remove(EndPlayHandle);
+		// At exit the engine has already destroyed all objects.
+		if (EventLog && UObjectInitialized())
+		{
+			EventLog->Stop();
+			EventLog->RemoveFromRoot();
+		}
+		EventLog = nullptr;
 		InputRecorder.Reset();
 		Sampler.Reset();
 		WorldEvents.Reset();
@@ -62,6 +73,7 @@ private:
 	TUniquePtr<FReprologWorldEvents> WorldEvents;
 	TUniquePtr<FReprologSampler> Sampler;
 	TUniquePtr<FReprologInputRecorder> InputRecorder;
+	UReprologEventLog* EventLog = nullptr;
 	FDelegateHandle CrashHandle;
 	FDelegateHandle EndPlayHandle;
 };

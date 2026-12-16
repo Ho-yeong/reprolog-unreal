@@ -27,15 +27,15 @@ public:
 	UPROPERTY(Config, EditAnywhere, Category = "Bug Bookmarks")
 	FKey BookmarkKey = EKeys::F6;
 
-	/** Log when a controller possesses or unpossesses a pawn. */
+	/** Log when a player possesses or leaves a pawn. AI controllers are not logged. */
 	UPROPERTY(Config, EditAnywhere, Category = "Event Log")
 	bool bLogPossession = true;
 
-	/** Log when a player's pawn is destroyed. */
+	/** Log when a pawn that a player possessed is destroyed, with its position. */
 	UPROPERTY(Config, EditAnywhere, Category = "Event Log")
 	bool bLogDeath = true;
 
-	/** Log damage taken by a player's pawn. */
+	/** Log damage to a player's pawn. Only damage applied with the engine's Apply Damage functions is seen, on the server. */
 	UPROPERTY(Config, EditAnywhere, Category = "Event Log")
 	bool bLogDamage = true;
 
@@ -43,15 +43,15 @@ public:
 	UPROPERTY(Config, EditAnywhere, Category = "Event Log")
 	bool bLogMapChange = true;
 
-	/** Log when a widget is added to or removed from the screen. */
+	/** Log when a widget is added to or removed from the viewport. Widgets inside other widgets are not logged. */
 	UPROPERTY(Config, EditAnywhere, Category = "Event Log")
 	bool bLogWidgets = true;
 
-	/** Log when a save game is written or loaded. */
-	UPROPERTY(Config, EditAnywhere, Category = "Event Log", meta = (DisplayName = "Log Save and Load"))
-	bool bLogSaveLoad = true;
+	/** Log when a save file in Saved/SaveGames is written. Checked once a second. Loading is not logged, because the engine does not report it. */
+	UPROPERTY(Config, EditAnywhere, Category = "Event Log")
+	bool bLogSaves = true;
 
-	/** Log garbage collection. */
+	/** Log garbage collection and how long it took. */
 	UPROPERTY(Config, EditAnywhere, Category = "Event Log")
 	bool bLogGarbageCollection = true;
 
@@ -60,7 +60,7 @@ public:
 	bool bLogHitches = true;
 
 	/** A frame that takes at least this long counts as a hitch. */
-	UPROPERTY(Config, EditAnywhere, Category = "Event Log", meta = (ClampMin = "1", UIMin = "16", UIMax = "500", Units = "ms", EditCondition = "bLogHitches"))
+	UPROPERTY(Config, EditAnywhere, Category = "Event Log", meta = (ClampMin = "1", UIMin = "16", UIMax = "500", Units = "ms"))
 	float HitchThresholdMs = 100.0f;
 
 	/**

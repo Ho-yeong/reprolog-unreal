@@ -7,7 +7,7 @@
 class FReprologWriter;
 class UWorld;
 
-/** Writes player and camera position, game time and frame rate ten times a second, and a line for each hitch. Game thread only. */
+/** Writes player and camera position, game time and frame rate ten times a second, and a line for each hitch. Logs hitches even when the app is not running. Game thread only. */
 class REPROLOGRUNTIME_API FReprologSampler final
 {
 public:
@@ -24,7 +24,7 @@ private:
 
 	FReprologWriter& Writer;
 
-	/** Time of the previous frame's end. Zero when that frame had no recorded world or the app was not listening. */
+	/** Time of the previous frame's end. Zero when that frame had no recorded world. */
 	uint64 LastFrameCycles = 0;
 	uint64 LastSampleCycles = 0;
 	double WorstFrameMs = 0.0;
