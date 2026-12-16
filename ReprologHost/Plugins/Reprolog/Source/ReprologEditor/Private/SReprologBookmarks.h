@@ -6,6 +6,7 @@
 #include "Widgets/SCompoundWidget.h"
 #include "Widgets/Views/SListView.h"
 
+class SEditableTextBox;
 class SMultiLineEditableTextBox;
 struct FReprologBookmark;
 struct FSlateDynamicImageBrush;
@@ -30,6 +31,7 @@ private:
 
 	TSharedRef<ITableRow> MakeRow(FItem Item, const TSharedRef<STableViewBase>& Owner);
 	TSharedRef<SWidget> MakeDetails();
+	TSharedRef<SWidget> MakeBugItGoBar();
 	EActiveTimerReturnType CheckDirectory(double CurrentTime, float DeltaTime);
 	TArray<FString> FindFiles() const;
 	void OnSelected(FItem Item, ESelectInfo::Type SelectInfo);
@@ -38,7 +40,11 @@ private:
 	FText GetDetails() const;
 	FText GetGoToolTip() const;
 	bool CanGo() const;
+	FText GetPlayToolTip() const;
+	FText GetPasteProblem() const;
 	FReply OnGo();
+	FReply OnPlay();
+	FReply OnPlayPasted();
 	FReply OnCopy();
 	FReply OnShowFile();
 	FReply OnDelete();
@@ -49,5 +55,6 @@ private:
 	FItem Selected;
 	TSharedPtr<SListView<FItem>> List;
 	TSharedPtr<SMultiLineEditableTextBox> NoteBox;
+	TSharedPtr<SEditableTextBox> PasteBox;
 	TSharedPtr<FSlateDynamicImageBrush> Screenshot;
 };

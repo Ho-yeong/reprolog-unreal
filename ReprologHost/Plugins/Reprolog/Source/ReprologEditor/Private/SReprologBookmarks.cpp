@@ -3,6 +3,7 @@
 #include "SReprologBookmarks.h"
 
 #include "Brushes/SlateDynamicImageBrush.h"
+#include "Editor.h"
 #include "Framework/Notifications/NotificationManager.h"
 #include "HAL/FileManager.h"
 #include "HAL/PlatformApplicationMisc.h"
@@ -12,10 +13,12 @@
 #include "Misc/PackageName.h"
 #include "ReprologBookmark.h"
 #include "ReprologBookmarkActions.h"
+#include "ReprologPlayFrom.h"
 #include "ReprologSettings.h"
 #include "Styling/AppStyle.h"
 #include "Widgets/Images/SImage.h"
 #include "Widgets/Input/SButton.h"
+#include "Widgets/Input/SEditableTextBox.h"
 #include "Widgets/Input/SMultiLineEditableTextBox.h"
 #include "Widgets/Layout/SBox.h"
 #include "Widgets/Layout/SScaleBox.h"
@@ -86,38 +89,46 @@ void SReprologBookmarks::Construct(const FArguments& InArgs)
 
 	ChildSlot
 	[
-		SNew(SSplitter)
-		+ SSplitter::Slot().Value(0.45f)
+		SNew(SVerticalBox)
+		+ SVerticalBox::Slot().AutoHeight().Padding(8.0f)
 		[
-			SNew(SOverlay)
-			+ SOverlay::Slot()
-			[
-				SAssignNew(List, SListView<FItem>)
-				.ListItemsSource(&Items)
-				.SelectionMode(ESelectionMode::Single)
-				.OnGenerateRow(this, &SReprologBookmarks::MakeRow)
-				.OnSelectionChanged(this, &SReprologBookmarks::OnSelected)
-				.OnMouseButtonDoubleClick_Lambda([this](FItem) { if (CanGo()) { OnGo(); } })
-				.HeaderRow
-				(
-					SNew(SHeaderRow)
-					+ SHeaderRow::Column(TimeColumn).DefaultLabel(LOCTEXT("Time", "Time")).FillWidth(0.35f)
-					+ SHeaderRow::Column(MapColumn).DefaultLabel(LOCTEXT("Map", "Map")).FillWidth(0.3f)
-					+ SHeaderRow::Column(NoteColumn).DefaultLabel(LOCTEXT("Note", "Note")).FillWidth(0.35f)
-				)
-			]
-			+ SOverlay::Slot().HAlign(HAlign_Center).VAlign(VAlign_Center).Padding(16.0f)
-			[
-				SNew(STextBlock)
-				.AutoWrapText(true)
-				.Justification(ETextJustify::Center)
-				.Visibility_Lambda([this] { return Items.IsEmpty() ? EVisibility::HitTestInvisible : EVisibility::Collapsed; })
-				.Text_Lambda([] { return FText::Format(LOCTEXT("Empty", "No bookmarks yet. Press {0} while the game is running."), GetDefault<UReprologSettings>()->BookmarkKey.GetDisplayName()); })
-			]
+			MakeBugItGoBar()
 		]
-		+ SSplitter::Slot().Value(0.55f)
+		+ SVerticalBox::Slot().FillHeight(1.0f)
 		[
-			MakeDetails()
+			SNew(SSplitter)
+			+ SSplitter::Slot().Value(0.45f)
+			[
+				SNew(SOverlay)
+				+ SOverlay::Slot()
+				[
+					SAssignNew(List, SListView<FItem>)
+					.ListItemsSource(&Items)
+					.SelectionMode(ESelectionMode::Single)
+					.OnGenerateRow(this, &SReprologBookmarks::MakeRow)
+					.OnSelectionChanged(this, &SReprologBookmarks::OnSelected)
+					.OnMouseButtonDoubleClick_Lambda([this](FItem) { if (CanGo()) { OnGo(); } })
+					.HeaderRow
+					(
+						SNew(SHeaderRow)
+						+ SHeaderRow::Column(TimeColumn).DefaultLabel(LOCTEXT("Time", "Time")).FillWidth(0.35f)
+						+ SHeaderRow::Column(MapColumn).DefaultLabel(LOCTEXT("Map", "Map")).FillWidth(0.3f)
+						+ SHeaderRow::Column(NoteColumn).DefaultLabel(LOCTEXT("Note", "Note")).FillWidth(0.35f)
+					)
+				]
+				+ SOverlay::Slot().HAlign(HAlign_Center).VAlign(VAlign_Center).Padding(16.0f)
+				[
+					SNew(STextBlock)
+					.AutoWrapText(true)
+					.Justification(ETextJustify::Center)
+					.Visibility_Lambda([this] { return Items.IsEmpty() ? EVisibility::HitTestInvisible : EVisibility::Collapsed; })
+					.Text_Lambda([] { return FText::Format(LOCTEXT("Empty", "No bookmarks yet. Press {0} while the game is running."), GetDefault<UReprologSettings>()->BookmarkKey.GetDisplayName()); })
+				]
+			]
+			+ SSplitter::Slot().Value(0.55f)
+			[
+				MakeDetails()
+			]
 		]
 	];
 
@@ -129,6 +140,31 @@ void SReprologBookmarks::Construct(const FArguments& InArgs)
 SReprologBookmarks::~SReprologBookmarks()
 {
 	SaveNote();
+}
+
+TSharedRef<SWidget> SReprologBookmarks::MakeBugItGoBar()
+{
+	return SNew(SHorizontalBox)
+		+ SHorizontalBox::Slot().FillWidth(1.0f).Padding(0.0f, 0.0f, 4.0f, 0.0f)
+		[
+			SAssignNew(PasteBox, SEditableTextBox)
+			.HintText(LOCTEXT("PasteHint", "Paste a BugItGo line to play from that place in the open map"))
+			.OnTextCommitted_Lambda([this](const FText&, ETextCommit::Type Type)
+			{
+				if (Type == ETextCommit::OnEnter && GetPasteProblem().IsEmpty())
+				{
+					OnPlayPasted();
+				}
+			})
+		]
+		+ SHorizontalBox::Slot().AutoWidth()
+		[
+			SNew(SButton)
+			.Text(LOCTEXT("PlayPasted", "Play"))
+			.IsEnabled_Lambda([this] { return GetPasteProblem().IsEmpty(); })
+			.ToolTipText_Lambda([this] { const FText Problem = GetPasteProblem(); return Problem.IsEmpty() ? LOCTEXT("PlayPastedTip", "Starts Play In Editor at this place.") : Problem; })
+			.OnClicked(this, &SReprologBookmarks::OnPlayPasted)
+		];
 }
 
 TSharedRef<SWidget> SReprologBookmarks::MakeDetails()
@@ -151,6 +187,10 @@ TSharedRef<SWidget> SReprologBookmarks::MakeDetails()
 			+ SHorizontalBox::Slot().AutoWidth().Padding(0.0f, 0.0f, 4.0f, 0.0f)
 			[
 				SNew(SButton).Text(LOCTEXT("Go", "Go to Location")).ButtonStyle(FAppStyle::Get(), "PrimaryButton").ToolTipText(this, &SReprologBookmarks::GetGoToolTip).IsEnabled(this, &SReprologBookmarks::CanGo).OnClicked(this, &SReprologBookmarks::OnGo)
+			]
+			+ SHorizontalBox::Slot().AutoWidth().Padding(0.0f, 0.0f, 4.0f, 0.0f)
+			[
+				SNew(SButton).Text(LOCTEXT("PlayHere", "Play from Here")).ToolTipText(this, &SReprologBookmarks::GetPlayToolTip).IsEnabled(this, &SReprologBookmarks::CanGo).OnClicked(this, &SReprologBookmarks::OnPlay)
 			]
 			+ SHorizontalBox::Slot().AutoWidth().Padding(0.0f, 0.0f, 4.0f, 0.0f)
 			[
@@ -306,6 +346,42 @@ FText SReprologBookmarks::GetGoToolTip() const
 {
 	const FText Problem = Selected ? ReprologBookmarkActions::GetProblem(*Selected) : FText::GetEmpty();
 	return Problem.IsEmpty() ? LOCTEXT("GoTip", "Opens the map and moves the level viewport to what the player saw.") : Problem;
+}
+
+FText SReprologBookmarks::GetPlayToolTip() const
+{
+	const FText Problem = Selected ? ReprologBookmarkActions::GetProblem(*Selected) : FText::GetEmpty();
+	return Problem.IsEmpty() ? LOCTEXT("PlayTip", "Opens the map and starts Play In Editor where the pawn was. Only the position and the view are restored, not the rest of the game.") : Problem;
+}
+
+FText SReprologBookmarks::GetPasteProblem() const
+{
+	if (GEditor->PlayWorld || GEditor->IsPlaySessionInProgress())
+	{
+		return LOCTEXT("Playing", "Stop Play In Editor first.");
+	}
+	ReprologPlayFrom::FPlace Place;
+	return PasteBox && ReprologPlayFrom::ParseBugItGo(PasteBox->GetText().ToString(), Place) ? FText::GetEmpty() : LOCTEXT("BadLine", "Paste a line such as: BugItGo 100 200 300 0 90 0");
+}
+
+FReply SReprologBookmarks::OnPlay()
+{
+	SaveNote();
+	if (Selected)
+	{
+		ReprologPlayFrom::Start(*Selected);
+	}
+	return FReply::Handled();
+}
+
+FReply SReprologBookmarks::OnPlayPasted()
+{
+	ReprologPlayFrom::FPlace Place;
+	if (ReprologPlayFrom::ParseBugItGo(PasteBox->GetText().ToString(), Place))
+	{
+		ReprologPlayFrom::Start(Place);
+	}
+	return FReply::Handled();
 }
 
 FReply SReprologBookmarks::OnGo()

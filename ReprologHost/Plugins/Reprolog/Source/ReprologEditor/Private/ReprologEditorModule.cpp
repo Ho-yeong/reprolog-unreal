@@ -3,6 +3,7 @@
 #include "Framework/Docking/TabManager.h"
 #include "Modules/ModuleManager.h"
 #include "ReprologBookmark.h"
+#include "ReprologPlayFrom.h"
 #include "SReprologBookmarks.h"
 #include "Styling/AppStyle.h"
 #include "ToolMenus.h"
@@ -39,6 +40,7 @@ public:
 
 	virtual void ShutdownModule() override
 	{
+		ReprologPlayFrom::Cancel();
 		UToolMenus::UnRegisterStartupCallback(this);
 		UToolMenus::UnregisterOwner(this);
 		if (FSlateApplication::IsInitialized())
