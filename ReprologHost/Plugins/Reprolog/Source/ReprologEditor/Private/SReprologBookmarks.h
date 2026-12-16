@@ -40,6 +40,7 @@ public:
 private:
 	using FItem = TSharedPtr<FReprologBookmark>;
 
+	TSharedRef<SWidget> MakeKeyNotice();
 	TSharedRef<SWidget> MakeList();
 	TSharedRef<SWidget> MakeDetails();
 	TSharedRef<SWidget> MakeIconButton(FName Icon, const FText& ToolTip, FReply (SReprologBookmarks::*OnClicked)());

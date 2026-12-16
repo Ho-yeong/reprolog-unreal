@@ -38,8 +38,11 @@ private:
 	};
 
 	void Write(const FHeldKey& Held, const TCHAR* Event) const;
+	void ShowNotice(bool bIsSimulating);
 
 	FReprologWriter& Writer;
 	TArray<FHeldKey> HeldKeys;
 	TSharedPtr<IInputProcessor> Listener;
+	FDelegateHandle PlayHandle;
+	bool bNoticeShown = false;
 };

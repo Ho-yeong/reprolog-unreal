@@ -74,6 +74,7 @@ For your own bug reports, Reprolog can also record which keys, mouse buttons and
 - Nothing is recorded while a text box, a button or another widget in the game has the focus, or while the console is open.
 - Mouse movement, the mouse wheel and analog sticks are not recorded. Use **Recorded Input Actions** in the project settings for those.
 - If your game reads typed text directly from key presses, without a text box, Reprolog cannot tell typing from playing. Leave this off in such a project.
+- While it is on, the Reprolog Bookmarks window says so at the top, and a notification appears the first time you start Play In Editor. Both have a **Turn Off** button.
 - Packaged games never record key names.
 
 To record what a key does in the game, not which key it was, add your Input Actions to **Recorded Input Actions** in **Project Settings > Plugins > Reprolog**.

@@ -2,16 +2,22 @@
 
 #include "ReprologKeyRecorder.h"
 
+#include "Editor.h"
 #include "Engine/Console.h"
 #include "Engine/Engine.h"
 #include "Engine/GameViewportClient.h"
 #include "Engine/World.h"
 #include "Framework/Application/IInputProcessor.h"
 #include "Framework/Application/SlateApplication.h"
+#include "Framework/Notifications/NotificationManager.h"
 #include "ReprologEditorSettings.h"
 #include "ReprologWorldFields.h"
 #include "ReprologWriter.h"
+#include "Styling/AppStyle.h"
+#include "Widgets/Notifications/SNotificationList.h"
 #include "Widgets/SViewport.h"
+
+#define LOCTEXT_NAMESPACE "ReprologKeyRecorder"
 
 namespace
 {
@@ -94,15 +100,34 @@ FReprologKeyRecorder::FReprologKeyRecorder(FReprologWriter& InWriter)
 	{
 		Listener = MakeShared<FKeyListener>(*this);
 		FSlateApplication::Get().RegisterInputPreProcessor(Listener);
+		PlayHandle = FEditorDelegates::PostPIEStarted.AddRaw(this, &FReprologKeyRecorder::ShowNotice);
 	}
 }
 
 FReprologKeyRecorder::~FReprologKeyRecorder()
 {
+	FEditorDelegates::PostPIEStarted.Remove(PlayHandle);
 	if (Listener && FSlateApplication::IsInitialized())
 	{
 		FSlateApplication::Get().UnregisterInputPreProcessor(Listener);
 	}
+}
+
+void FReprologKeyRecorder::ShowNotice(bool bIsSimulating)
+{
+	// The setting can come from a default file of the project, so the person at the keyboard may not know. Once per editor run is enough.
+	if (bNoticeShown || !GetDefault<UReprologEditorSettings>()->bRecordKeyNames)
+	{
+		return;
+	}
+	bNoticeShown = true;
+	FNotificationInfo Info(LOCTEXT("Notice", "Reprolog records key names in Play In Editor"));
+	Info.SubText = LOCTEXT("NoticeDetails", "Only while the Reprolog app is running and the game has the focus.");
+	Info.Image = FAppStyle::GetBrush("Icons.WarningWithColor");
+	Info.ExpireDuration = 8.0f;
+	Info.Hyperlink = FSimpleDelegate::CreateStatic(&UReprologEditorSettings::TurnOffKeyNames);
+	Info.HyperlinkText = LOCTEXT("TurnOff", "Turn Off");
+	FSlateNotificationManager::Get().AddNotification(Info);
 }
 
 void FReprologKeyRecorder::OnPressed(FSlateApplication& Slate, const FKey& Key, uint32 User)
@@ -157,3 +182,5 @@ void FReprologKeyRecorder::Write(const FHeldKey& Held, const TCHAR* Event) const
 		Json.WriteValue(TEXT("frame"), static_cast<int64>(GFrameCounter));
 	});
 }
+
+#undef LOCTEXT_NAMESPACE

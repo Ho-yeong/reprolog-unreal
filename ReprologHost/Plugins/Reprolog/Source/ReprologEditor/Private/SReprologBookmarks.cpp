@@ -15,6 +15,7 @@
 #include "Modules/ModuleManager.h"
 #include "ReprologBookmark.h"
 #include "ReprologBookmarkActions.h"
+#include "ReprologEditorSettings.h"
 #include "ReprologPlayFrom.h"
 #include "ReprologSettings.h"
 #include "Styling/AppStyle.h"
@@ -86,14 +87,22 @@ void SReprologBookmarks::Construct(const FArguments& InArgs)
 
 	ChildSlot
 	[
-		SAssignNew(Splitter, SSplitter)
-		+ SSplitter::Slot().Value(0.4f)
+		SNew(SVerticalBox)
+		+ SVerticalBox::Slot().AutoHeight()
 		[
-			MakeList()
+			MakeKeyNotice()
 		]
-		+ SSplitter::Slot().Value(0.6f)
+		+ SVerticalBox::Slot().FillHeight(1.0f)
 		[
-			MakeDetails()
+			SAssignNew(Splitter, SSplitter)
+			+ SSplitter::Slot().Value(0.4f)
+			[
+				MakeList()
+			]
+			+ SSplitter::Slot().Value(0.6f)
+			[
+				MakeDetails()
+			]
 		]
 	];
 
@@ -121,6 +130,38 @@ void SReprologBookmarks::Tick(const FGeometry& AllottedGeometry, const double In
 	{
 		Splitter->SetOrientation(Wanted);
 	}
+}
+
+TSharedRef<SWidget> SReprologBookmarks::MakeKeyNotice()
+{
+	return SNew(SBorder)
+		.BorderImage(FAppStyle::GetBrush("Brushes.Header"))
+		.Padding(FMargin(8.0f, 6.0f))
+		.Visibility_Lambda([] { return GetDefault<UReprologEditorSettings>()->bRecordKeyNames ? EVisibility::Visible : EVisibility::Collapsed; })
+		[
+			SNew(SHorizontalBox)
+			+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center)
+			[
+				SNew(SImage).Image(FAppStyle::GetBrush("Icons.WarningWithColor"))
+			]
+			+ SHorizontalBox::Slot().FillWidth(1.0f).VAlign(VAlign_Center).Padding(8.0f, 0.0f)
+			[
+				SNew(STextBlock)
+				.AutoWrapText(true)
+				.Text(LOCTEXT("KeyNotice", "Key names are recorded in Play In Editor."))
+				.ToolTipText(LOCTEXT("KeyNoticeTip", "Only while the Reprolog app is running and the game has the focus. The setting is in Editor Preferences > Plugins > Reprolog."))
+			]
+			+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center)
+			[
+				SNew(SButton)
+				.Text(LOCTEXT("TurnOffKeys", "Turn Off"))
+				.OnClicked_Lambda([]
+				{
+					UReprologEditorSettings::TurnOffKeyNames();
+					return FReply::Handled();
+				})
+			]
+		];
 }
 
 TSharedRef<SWidget> SReprologBookmarks::MakeList()

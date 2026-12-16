@@ -9,6 +9,13 @@ FName UReprologEditorSettings::GetContainerName() const
 	return TEXT("Editor");
 }
 
+void UReprologEditorSettings::TurnOffKeyNames()
+{
+	UReprologEditorSettings* Settings = GetMutableDefault<UReprologEditorSettings>();
+	Settings->bRecordKeyNames = false;
+	Settings->SaveConfig();
+}
+
 FName UReprologEditorSettings::GetCategoryName() const
 {
 	return TEXT("Plugins");

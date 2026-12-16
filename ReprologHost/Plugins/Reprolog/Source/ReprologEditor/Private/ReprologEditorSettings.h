@@ -24,4 +24,7 @@ public:
 	 */
 	UPROPERTY(Config, EditAnywhere, Category = "Input")
 	bool bRecordKeyNames = false;
+
+	/** For the notices that show while key names are recorded. Saves the setting. */
+	static void TurnOffKeyNames();
 };
