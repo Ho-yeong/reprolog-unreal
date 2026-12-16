@@ -1,9 +1,12 @@
 // Copyright 2026 STUDIO3F. Licensed under the Apache License, Version 2.0.
 
+#include "Editor.h"
 #include "Framework/Docking/TabManager.h"
+#include "Misc/App.h"
 #include "Modules/ModuleManager.h"
 #include "ReprologBookmark.h"
 #include "ReprologKeyRecorder.h"
+#include "ReprologPackageCheck.h"
 #include "ReprologPlayFrom.h"
 #include "ReprologWriter.h"
 #include "SReprologBookmarks.h"
@@ -43,10 +46,15 @@ public:
 			.SetIcon(FSlateIcon(FAppStyle::GetAppStyleSetName(), "GraphEditor.Bookmark"))
 			.SetMenuType(ETabSpawnerMenuType::Hidden);
 		UToolMenus::RegisterStartupCallback(FSimpleMulticastDelegate::FDelegate::CreateRaw(this, &FReprologEditorModule::AddMenu));
+		if (!FApp::IsUnattended())
+		{
+			FEditorDelegates::OnEditorInitialized.AddRaw(this, &FReprologEditorModule::OnEditorInitialized);
+		}
 	}
 
 	virtual void ShutdownModule() override
 	{
+		FEditorDelegates::OnEditorInitialized.RemoveAll(this);
 		KeyRecorder.Reset();
 		ReprologPlayFrom::Cancel();
 		UToolMenus::UnRegisterStartupCallback(this);
@@ -59,6 +67,11 @@ public:
 
 private:
 	TUniquePtr<FReprologKeyRecorder> KeyRecorder;
+
+	void OnEditorInitialized(double Duration)
+	{
+		ReprologPackageCheck::ShowNotice();
+	}
 
 	void AddMenu()
 	{

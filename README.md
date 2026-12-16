@@ -6,6 +6,15 @@ Reprolog for Unreal is an Unreal Engine plugin that writes what happens inside t
 
 The plugin never connects to the internet. It writes only to your project's Saved folder.
 
+## Install
+
+1. Put the `Reprolog` folder in your project's `Plugins` folder, or install it to the engine.
+2. Open **Edit > Plugins**, turn on **Reprolog** and restart the editor. It is off until you turn it on.
+
+To package a project without C++ code, you need Visual Studio with the C++ tools, as for other plugins with code. The plugin is compiled into your Development builds. Shipping builds do not contain it.
+
+If a packaged Development game stops at the start with "module 'ReprologRuntime' could not be found", check that `Reprolog.uplugin` in your project's `Plugins` folder has the line `"EnabledByDefault": false,`. Unreal's BuildPlugin command removes it. The editor shows a notification with a **Fix** button when this is the case.
+
 ## Status
 
 Early development. There is no release yet.

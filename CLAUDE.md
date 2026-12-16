@@ -23,6 +23,8 @@ Reprolog(게임 QA 버그 리포트 데스크톱 앱, STUDIO3F)의 언리얼 엔
 
 Shipping 빌드에는 코드가 없어야 한다.
 
+`.uplugin`의 `"EnabledByDefault": false`를 지우지 않는다. 지우면 C++ 코드가 없는 프로젝트의 `Plugins` 폴더에 넣었을 때 엔진이 패키지에 플러그인을 빌드하지 않아, Development 게임이 시작하자마자 꺼진다. Epic의 `BuildPlugin`은 결과물에서 이 줄을 지우므로, 그 결과물을 프로젝트 폴더에 넣어 시험할 때는 다시 적는다. 사용자에게는 에디터를 켤 때 알림과 Fix 버튼으로 알린다(`ReprologPackageCheck`). 엔진에 설치한 플러그인은 이 줄이 없어도 기본이 꺼짐이다(5.8 엔진에 설치해 확인).
+
 Event/Context를 일반 `BlueprintCallable` 함수로 만들지 않는다. `DevelopmentOnly`를 붙여도 Shipping에서 크래시한다(`docs/spikes/S2-input.md`). 커스텀 K2Node로 만들고, 쿡할 때 기본은 제거, 프로젝트 설정을 켜면 엔진 콘솔 명령 호출로 펼친다. 노드에 출력 데이터 핀을 두지 않는다.
 
 ## 버전
@@ -63,7 +65,7 @@ Event/Context를 일반 `BlueprintCallable` 함수로 만들지 않는다. `Deve
   - `level_added`, `level_removed`, `level_current`: `map`, `level`. `level_removed` 없이 `map_end`가 올 수 있으므로, `map_end`면 그 맵의 레벨은 모두 닫힌 것으로 읽는다.
   - `hitch`: 프레임 시간이 설정값(기본 100ms) 이상일 때. `map`, `frame`, `game_time`, `foreground`, `ms`.
   - `event`: Reprolog Event 노드. `name`, `value`(문자열), `frame`. `context`: Reprolog Context 노드의 값이 바뀔 때. `key`, `value`, `frame`. `context_current`는 앱이 나타났을 때 이미 있던 값이다. 값은 PIE가 끝나면 지운다.
-  - `value`: 설정에 적은 플레이어 값이 바뀔 때. `name`, `value`, `old`(처음이면 없음), `owner`(폰 이름 또는 `폰.개체`), `frame`. 값은 모두 문자열이다. `value_current`는 앱이 나타났을 때의 값이다.
+  - `value`: 설정에 적은 플레이어 값이 바뀔 때. `name`, `value`, `old`(처음이면 없음), `owner`(폰 이름 또는 `폰.개체`), `frame`. 값은 모두 문자열이다. 1초에 10번 넘게 잘게 바뀌는 GAS 속성은 1초에 한 줄로 묶고 `changes`(바뀐 횟수)를 붙인다. 큰 변화는 묶지 않고, 묶은 결과가 처음 값과 같으면 쓰지 않는다. `value_current`는 앱이 나타났을 때의 값이다.
   - `bookmark`: 북마크를 저장했을 때. `id`, `map`, `frame`.
   - `gameplay_effect`: GAS 효과가 플레이어에게 적용될 때. `effect`(즉시형이면 `None`), `target`, `causer`, `instigator`, `frame`.
 - `sample` 줄은 게임 월드마다 초당 10번. `map`, `frame`, `game_time`(초), `foreground`, `paused`, `fps`(직전 샘플 이후 평균), `worst_ms`(그 사이 가장 긴 프레임), 이 컴퓨터의 첫 플레이어가 있으면 `pawn_pos`, `pawn_rot`, `cam_pos`, `cam_rot`([pitch, yaw, roll]), `cam_fov`. 위치 단위는 cm.
