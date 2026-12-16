@@ -3,7 +3,9 @@
 #include "Framework/Docking/TabManager.h"
 #include "Modules/ModuleManager.h"
 #include "ReprologBookmark.h"
+#include "ReprologKeyRecorder.h"
 #include "ReprologPlayFrom.h"
+#include "ReprologWriter.h"
 #include "SReprologBookmarks.h"
 #include "Styling/AppStyle.h"
 #include "ToolMenus.h"
@@ -25,6 +27,11 @@ public:
 		{
 			return;
 		}
+		// The runtime module of this plugin loads first.
+		if (FReprologWriter* Writer = FReprologWriter::Get())
+		{
+			KeyRecorder = MakeUnique<FReprologKeyRecorder>(*Writer);
+		}
 		FGlobalTabmanager::Get()->RegisterNomadTabSpawner(BookmarksTab, FOnSpawnTab::CreateLambda([](const FSpawnTabArgs&)
 		{
 			return SNew(SDockTab).TabRole(ETabRole::NomadTab)
@@ -40,6 +47,7 @@ public:
 
 	virtual void ShutdownModule() override
 	{
+		KeyRecorder.Reset();
 		ReprologPlayFrom::Cancel();
 		UToolMenus::UnRegisterStartupCallback(this);
 		UToolMenus::UnregisterOwner(this);
@@ -50,6 +58,8 @@ public:
 	}
 
 private:
+	TUniquePtr<FReprologKeyRecorder> KeyRecorder;
+
 	void AddMenu()
 	{
 		FToolMenuOwnerScoped Owner(this);

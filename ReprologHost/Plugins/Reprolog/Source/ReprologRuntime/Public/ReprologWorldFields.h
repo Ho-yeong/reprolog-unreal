@@ -16,7 +16,7 @@ namespace ReprologWorld
 	FString GetPackageName(const UObject& Object);
 
 	/** Writes the fields that name a world: map, and pie_instance in PIE. */
-	void WriteFields(FReprologJsonWriter& Json, const UWorld& World);
+	REPROLOGRUNTIME_API void WriteFields(FReprologJsonWriter& Json, const UWorld& World);
 
 	/** A number with a fixed count of decimals. Values that JSON cannot hold become null. */
 	FString NumberToJson(double Value, int32 Decimals);

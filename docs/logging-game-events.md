@@ -65,6 +65,19 @@ Right-click in a Blueprint graph and search for `Reprolog`.
 
 The nodes are removed from packaged games by default. To use them in packaged Development builds, turn on **Keep Nodes in Cooked Builds**.
 
+## Key names
+
+For your own bug reports, Reprolog can also record which keys, mouse buttons and gamepad buttons you press. This is off by default. Each person turns it on for themselves in **Editor Preferences > Plugins > Reprolog > Record Key Names**.
+
+- It records names such as `W` or `SpaceBar`, when they were pressed and when they were released. It does not read characters.
+- It works only in Play In Editor, while the Reprolog app is running, and while the game viewport itself has the keyboard focus. Keys pressed in other editor windows or other programs are not recorded.
+- Nothing is recorded while a text box, a button or another widget in the game has the focus, or while the console is open.
+- Mouse movement, the mouse wheel and analog sticks are not recorded. Use **Recorded Input Actions** in the project settings for those.
+- If your game reads typed text directly from key presses, without a text box, Reprolog cannot tell typing from playing. Leave this off in such a project.
+- Packaged games never record key names.
+
+To record what a key does in the game, not which key it was, add your Input Actions to **Recorded Input Actions** in **Project Settings > Plugins > Reprolog**.
+
 ## Multiplayer
 
 In a multiplayer game, lines from `Event Log` end with `[server]` or `[client 1]`. Damage is logged on the server, because the engine applies it there.
