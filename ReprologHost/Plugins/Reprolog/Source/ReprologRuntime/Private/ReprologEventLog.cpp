@@ -184,7 +184,7 @@ void UReprologEventLog::OnPawnDamaged(AActor* DamagedActor, float Damage, const 
 void UReprologEventLog::OnActorDestroyed(AActor* Actor)
 {
 	APawn* Pawn = Cast<APawn>(Actor);
-	if (Pawn && PlayerPawns.Remove(Pawn) > 0 && Settings().bLogDeath)
+	if (Pawn && PlayerPawns.Remove(Pawn) > 0 && Settings().bLogPawnDestroyed)
 	{
 		const FVector Location = Pawn->GetActorLocation();
 		UE_LOG(LogReprolog, Log, TEXT("Player pawn destroyed: %s at X=%.2f Y=%.2f Z=%.2f%s"), *Pawn->GetName(), Location.X, Location.Y, Location.Z, *WorldSuffix(Pawn->GetWorld()));

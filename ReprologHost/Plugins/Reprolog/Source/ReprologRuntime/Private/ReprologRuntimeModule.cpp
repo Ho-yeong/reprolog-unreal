@@ -11,6 +11,7 @@
 #include "ReprologNodeLibrary.h"
 #include "ReprologSampler.h"
 #include "ReprologSession.h"
+#include "ReprologValueWatcher.h"
 #include "ReprologWorldEvents.h"
 #include "ReprologWriter.h"
 
@@ -45,6 +46,9 @@ public:
 		EventLog = NewObject<UReprologEventLog>();
 		EventLog->AddToRoot();
 		EventLog->Start();
+		ValueWatcher = NewObject<UReprologValueWatcher>();
+		ValueWatcher->AddToRoot();
+		ValueWatcher->Start();
 		// Context values belong to one play session.
 		EndPlayHandle = FGameDelegates::Get().GetEndPlayMapDelegate().AddStatic(&UReprologNodeLibrary::ClearContexts);
 
@@ -60,8 +64,11 @@ public:
 		{
 			EventLog->Stop();
 			EventLog->RemoveFromRoot();
+			ValueWatcher->Stop();
+			ValueWatcher->RemoveFromRoot();
 		}
 		EventLog = nullptr;
+		ValueWatcher = nullptr;
 		InputRecorder.Reset();
 		Sampler.Reset();
 		WorldEvents.Reset();
@@ -74,6 +81,7 @@ private:
 	TUniquePtr<FReprologSampler> Sampler;
 	TUniquePtr<FReprologInputRecorder> InputRecorder;
 	UReprologEventLog* EventLog = nullptr;
+	UReprologValueWatcher* ValueWatcher = nullptr;
 	FDelegateHandle CrashHandle;
 	FDelegateHandle EndPlayHandle;
 };

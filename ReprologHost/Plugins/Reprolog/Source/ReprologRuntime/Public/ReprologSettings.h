@@ -31,11 +31,11 @@ public:
 	UPROPERTY(Config, EditAnywhere, Category = "Event Log")
 	bool bLogPossession = true;
 
-	/** Log when a pawn that a player possessed is destroyed, with its position. */
+	/** Log when a pawn that a player possessed is destroyed, with its position. If your game keeps the pawn at death, watch its health below or use a Reprolog Event node. */
 	UPROPERTY(Config, EditAnywhere, Category = "Event Log")
-	bool bLogDeath = true;
+	bool bLogPawnDestroyed = true;
 
-	/** Log damage to a player's pawn. Only damage applied with the engine's Apply Damage functions is seen, on the server. */
+	/** Log damage to a player's pawn. Sees the engine's Apply Damage functions, on the server. If your game changes health in another way, use Watched Player Values. */
 	UPROPERTY(Config, EditAnywhere, Category = "Event Log")
 	bool bLogDamage = true;
 
@@ -47,9 +47,21 @@ public:
 	UPROPERTY(Config, EditAnywhere, Category = "Event Log")
 	bool bLogWidgets = true;
 
-	/** Log when a save file in Saved/SaveGames is written. Checked once a second. Loading is not logged, because the engine does not report it. */
+	/** Log when a save file in Saved/SaveGames is written. Checked once a second. To log loading, put a Reprolog Event node where your game loads. */
 	UPROPERTY(Config, EditAnywhere, Category = "Event Log")
 	bool bLogSaves = true;
+
+	/**
+	 * Names of player variables to log when they change, such as Health. Looked up on the pawn, its controller, its player state,
+	 * their components and their Gameplay Ability System attributes. Works for numbers, bools and enums. C++ variables need UPROPERTY.
+	 * Text is never read.
+	 */
+	UPROPERTY(Config, EditAnywhere, Category = "Player Values")
+	TArray<FName> WatchedPlayerValues;
+
+	/** Log each Gameplay Effect applied to a player, with its causer and instigator. Needs the Gameplay Abilities plugin in your project. */
+	UPROPERTY(Config, EditAnywhere, Category = "Player Values")
+	bool bLogGameplayEffects = false;
 
 	/** Log garbage collection and how long it took. */
 	UPROPERTY(Config, EditAnywhere, Category = "Event Log")

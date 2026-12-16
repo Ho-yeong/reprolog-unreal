@@ -10,6 +10,10 @@ The plugin never connects to the internet. It writes only to your project's Save
 
 Early development. There is no release yet.
 
+## Guides
+
+- [Logging what happens in your game](docs/logging-game-events.md): damage, death, saves, UI and the Gameplay Ability System
+
 ## Supported versions
 
 Target: Unreal Engine 5.5–5.8, Win64.

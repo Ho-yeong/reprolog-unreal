@@ -62,6 +62,8 @@ Event/Context를 일반 `BlueprintCallable` 함수로 만들지 않는다. `Deve
   - `level_added`, `level_removed`, `level_current`: `map`, `level`. `level_removed` 없이 `map_end`가 올 수 있으므로, `map_end`면 그 맵의 레벨은 모두 닫힌 것으로 읽는다.
   - `hitch`: 프레임 시간이 설정값(기본 100ms) 이상일 때. `map`, `frame`, `game_time`, `foreground`, `ms`.
   - `event`: Reprolog Event 노드. `name`, `value`(문자열), `frame`. `context`: Reprolog Context 노드의 값이 바뀔 때. `key`, `value`, `frame`. `context_current`는 앱이 나타났을 때 이미 있던 값이다. 값은 PIE가 끝나면 지운다.
+  - `value`: 설정에 적은 플레이어 값이 바뀔 때. `name`, `value`, `old`(처음이면 없음), `owner`(폰 이름 또는 `폰.개체`), `frame`. 값은 모두 문자열이다. `value_current`는 앱이 나타났을 때의 값이다.
+  - `gameplay_effect`: GAS 효과가 플레이어에게 적용될 때. `effect`(즉시형이면 `None`), `target`, `causer`, `instigator`, `frame`.
 - `sample` 줄은 게임 월드마다 초당 10번. `map`, `frame`, `game_time`(초), `foreground`, `paused`, `fps`(직전 샘플 이후 평균), `worst_ms`(그 사이 가장 긴 프레임), 이 컴퓨터의 첫 플레이어가 있으면 `pawn_pos`, `pawn_rot`, `cam_pos`, `cam_rot`([pitch, yaw, roll]), `cam_fov`. 위치 단위는 cm.
 - `input` 줄은 설정에 등록한 Input Action만. `action`(패키지 경로), `event`(`started`, `ongoing`, `triggered`, `canceled`, `completed`), `value`(동작 종류에 따라 bool, 숫자, 배열), `map`, `frame`, `player`(로컬 플레이어 번호). 상태가 바뀌면 바로 쓰고, 값만 바뀌면 33ms에 한 번까지만 쓴다. 게임이 다른 입력 컴포넌트로 막은 동작도 기록될 수 있다.
 - `foreground`가 false면 에디터가 프레임을 스스로 낮췄을 수 있다.
@@ -72,9 +74,12 @@ Event/Context를 일반 `BlueprintCallable` 함수로 만들지 않는다. `Deve
 
 - 버그 북마크: 게임 안 키(기본 F6, 바꿀 수 있음. F9는 엔진 스크린샷 키라 쓰지 않는다) → `Saved/Reprolog/Bookmarks`에 맵, 위치, 게임 시간, 스크린샷, 메모. 에디터 목록에서 그 자리로 이동.
 - 자동 기록: `LogReprolog` 줄. 빙의, 사망, 데미지, 맵 이동, 위젯, 저장, GC, 히치. 앱이 없어도 쓴다. 멀티플레이면 줄 끝에 `[server]`, `[client N]`이 붙는다.
-  - 빙의·데미지·사망은 플레이어가 빙의한 폰만. 데미지는 엔진 `ApplyDamage` 계열만 보인다(서버에서만). GAS처럼 따로 만든 데미지는 안 보인다.
-  - 저장은 `Saved/SaveGames`의 `.sav`가 바뀐 것을 1초마다 작업 스레드에서 확인한다. 불러오기는 엔진에 알림이 없어 기록하지 않는다.
+  - 빙의·데미지·사망은 플레이어가 빙의한 폰만. 데미지는 엔진 `ApplyDamage` 계열만 보인다(서버에서만). 다른 방식의 데미지·사망은 아래 "플레이어 값"이나 Reprolog Event 노드로 남긴다.
+  - 저장은 `Saved/SaveGames`의 `.sav`가 바뀐 것을 1초마다 작업 스레드에서 확인한다. 불러오기는 엔진에 알림이 없어 Reprolog Event 노드로 남기게 안내한다.
   - 위젯은 뷰포트에 직접 붙인 것만.
+- 플레이어 값: 설정에 이름(`Health` 등)을 적으면 폰, 컨트롤러, PlayerState, 그 컴포넌트, GAS 속성에서 찾아 바뀔 때 남긴다. 숫자, bool, enum만. 글자 변수는 읽지 않는다. 일반 변수는 초당 10번 읽고, GAS 속성은 변경 알림에 직접 연결한다.
+- GAS는 모듈 의존 없이 블루프린트용 비동기 동작을 이름으로 찾아 연결한다(GameplayAbilities는 기본이 꺼진 플러그인이라 의존하면 모든 프로젝트에서 켜진다). Gameplay Effect 기록은 선택, 기본 끔.
+- 사용자 안내는 `docs/logging-game-events.md`. 자동으로 못 잡는 경우는 "안 된다"로 끝내지 않고 게임 구조별 방법을 적는다. 기능을 바꾸면 함께 고친다.
 - BugItGo 줄을 붙여 넣으면 그 자리에서 PIE 시작.
 
 ## 성능

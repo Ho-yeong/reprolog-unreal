@@ -1,0 +1,70 @@
+# Logging what happens in your game
+
+Reprolog writes game events to the Output Log under `LogReprolog`. This works without the Reprolog desktop app. While the app is running, hitches, map changes, watched values, Gameplay Effects and the two Reprolog nodes are also written to files with a timestamp.
+
+Every game handles health, death, saving and UI in its own way. Pick the row that matches yours. You can combine them.
+
+## Quick guide
+
+| You want to log | Your game does this | Use |
+|---|---|---|
+| Damage | Calls Apply Damage, Apply Point Damage or Apply Radial Damage | Nothing to set up. **Log Damage** is on by default |
+| Damage | Changes a `Health` variable on the character or a component | **Watched Player Values**: add `Health` |
+| Damage | Uses the Gameplay Ability System (GAS) | **Watched Player Values**: add the attribute name, and turn on **Log Gameplay Effects** to see who caused it |
+| Death | Destroys the pawn | Nothing to set up. **Log Pawn Destroyed** is on by default |
+| Death | Keeps the pawn (ragdoll, death animation, moving it to a respawn point) | Watch `Health` or a bool such as `bIsDead`, or put a **Reprolog Event** node where the player dies |
+| Saving | Uses Save Game to Slot | Nothing to set up. **Log Saves** is on by default |
+| Saving | Writes its own save files | **Reprolog Event** node where the game saves |
+| Loading | Any way | **Reprolog Event** node where the game loads |
+| UI | Adds a widget with Add to Viewport or Add to Player Screen | Nothing to set up. **Log Widgets** is on by default |
+| UI | Switches widgets inside one root widget (CommonUI stacks, Widget Switcher) | **Reprolog Event** node where the screen opens |
+| Anything else | Quest steps, boss phases, checkpoints | **Reprolog Event** for a moment, **Reprolog Context** for a state that lasts |
+
+All settings are in **Project Settings > Plugins > Reprolog**.
+
+## Watched Player Values
+
+Add variable names, one per line, for example `Health`, `Stamina` or `bIsDead`. Names are not case-sensitive.
+
+```
+LogReprolog: Value: Health = 100.00 (BP_Player_C_0)
+LogReprolog: Value: Health 100.00 -> 75.00 (BP_Player_C_0)
+```
+
+Reprolog looks for each name on every player's pawn, controller and player state, on the components of those three, and in their GAS attribute sets. If a name exists in more than one place, each one is logged with its owner.
+
+- Types: numbers, bools, enums and GAS attributes. Text variables are never read.
+- Blueprint variables work as they are. C++ variables need `UPROPERTY()`.
+- Ordinary variables are read ten times a second. A change that is undone within a tenth of a second can be missed. GAS attributes report every change.
+- A value that changes all the time, such as regenerating stamina, can write up to ten lines a second.
+- Variables inside a struct are not found by name. Use a Reprolog Event node, or copy the value to its own variable.
+
+## Gameplay Ability System
+
+If your project uses the Gameplay Abilities plugin, Reprolog connects to it directly. If it does not, nothing changes and the plugin is not turned on.
+
+1. Add your attribute names, such as `Health`, to **Watched Player Values**.
+2. Turn on **Log Gameplay Effects** to log each Gameplay Effect applied to a player, with its causer and instigator.
+
+```
+LogReprolog: Value: Health 100.00 -> 75.00 (BP_Player_C_0.MyAttributeSet_0)
+LogReprolog: Gameplay effect: instant on BP_Player_C_0, causer BP_Sword_C_2, instigator BP_Enemy_C_1
+LogReprolog: Gameplay effect: GE_Poison_C on BP_Player_C_0, causer BP_Trap_C_0, instigator BP_Trap_C_0
+```
+
+The Ability System Component can be on the pawn or on the player state. Effects with a duration are logged with their name. Instant effects are logged as `instant`; the value line next to it shows what changed. Repeated ticks of a periodic effect are not logged as effects, but the values they change are.
+
+To log an ability, put a Reprolog Event node after Activate Ability.
+
+## Reprolog Event and Reprolog Context nodes
+
+Right-click in a Blueprint graph and search for `Reprolog`.
+
+- **Reprolog Event**: something happened now. Name `Player died`, Value `Fell into lava`.
+- **Reprolog Context**: a state that stays until it changes. Key `Quest`, Value `3`.
+
+The nodes are removed from packaged games by default. To use them in packaged Development builds, turn on **Keep Nodes in Cooked Builds**.
+
+## Multiplayer
+
+In a multiplayer game, lines from `Event Log` end with `[server]` or `[client 1]`. Damage is logged on the server, because the engine applies it there.

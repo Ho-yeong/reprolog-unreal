@@ -48,7 +48,7 @@ bool FReprologSettingsTest::RunTest(const FString& Parameters)
 	}
 	TestTrue(TEXT("Bookmark key"), Loaded->BookmarkKey == EKeys::F8);
 	TestFalse(TEXT("Damage log"), Loaded->bLogDamage);
-	TestTrue(TEXT("Unset value keeps its default"), Loaded->bLogDeath);
+	TestTrue(TEXT("Unset value keeps its default"), Loaded->bLogPawnDestroyed);
 	TestEqual(TEXT("Hitch threshold"), Loaded->HitchThresholdMs, 55.0f);
 	TestTrue(TEXT("Keep nodes"), Loaded->bKeepNodesInCookedBuilds);
 	return true;
