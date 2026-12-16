@@ -13,31 +13,6 @@
 
 #if WITH_DEV_AUTOMATION_TESTS
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FReprologParseBugItGoTest, "Reprolog.ParseBugItGo", EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
-
-bool FReprologParseBugItGoTest::RunTest(const FString& Parameters)
-{
-	ReprologPlayFrom::FPlace Place;
-	FReprologBookmark Bookmark;
-	Bookmark.PawnClass = TEXT("Pawn");
-	Bookmark.PawnLocation = FVector(1096.863927, -1363.338614, 92.012604);
-	Bookmark.CameraRotation = FRotator(-32.2, 52.15, 0.0);
-	TestTrue(TEXT("A bookmark's own line"), ReprologPlayFrom::ParseBugItGo(Bookmark.GetBugItGo(), Place));
-	TestTrue(TEXT("Location"), Place.Location.Equals(Bookmark.PawnLocation, 0.001));
-	TestTrue(TEXT("View"), Place.View.Equals(Bookmark.CameraRotation, 0.001));
-
-	TestTrue(TEXT("Inside a chat message"), ReprologPlayFrom::ParseBugItGo(TEXT("see here: `bugitgo 1 2 3 4 5 6` thanks, 7"), Place));
-	TestTrue(TEXT("Inside a chat message, values"), Place.Location.Equals(FVector(1.0, 2.0, 3.0)) && Place.View.Equals(FRotator(4.0, 5.0, 6.0)));
-	TestTrue(TEXT("Commas, no rotation"), ReprologPlayFrom::ParseBugItGo(TEXT("BugItGo -1.5, +2, .5"), Place));
-	TestTrue(TEXT("Commas, no rotation, values"), Place.Location.Equals(FVector(-1.5, 2.0, 0.5)) && Place.View.IsZero());
-
-	for (const TCHAR* Bad : { TEXT(""), TEXT("1 2 3"), TEXT("BugItGo"), TEXT("BugItGo 1 2"), TEXT("BugItGo 1 2 3 4"), TEXT("BugItGo x y z"), TEXT("BugItGo nan 1 2"), TEXT("BugItGo 1 2 999999999999999999") })
-	{
-		TestFalse(Bad, ReprologPlayFrom::ParseBugItGo(Bad, Place));
-	}
-	return true;
-}
-
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FReprologPlayFromTest, "Reprolog.PlayFrom", EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
 bool FReprologPlayFromTest::RunTest(const FString& Parameters)
@@ -75,8 +50,9 @@ bool FReprologPlayFromTest::RunTest(const FString& Parameters)
 	ADD_LATENT_AUTOMATION_COMMAND(FFunctionLatentCommand([this]
 	{
 		ReprologPlayFrom::FPlace Place;
-		TestTrue(TEXT("Parse"), ReprologPlayFrom::ParseBugItGo(TEXT("BugItGo -400 250 600 -10 45 0"), Place));
-		TestTrue(TEXT("Start from a line"), ReprologPlayFrom::Start(Place));
+		Place.Location = FVector(-400.0, 250.0, 600.0);
+		Place.View = FRotator(-10.0, 45.0, 0.0);
+		TestTrue(TEXT("Start from a place"), ReprologPlayFrom::Start(Place));
 		return true;
 	}));
 	ADD_LATENT_AUTOMATION_COMMAND(FWaitLatentCommand(1.5f));

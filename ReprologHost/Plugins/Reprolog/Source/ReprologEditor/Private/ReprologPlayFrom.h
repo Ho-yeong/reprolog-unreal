@@ -21,12 +21,6 @@ namespace ReprologPlayFrom
 		TOptional<FRotator> Pawn;
 	};
 
-	/**
-	 * Reads a "BugItGo X Y Z Pitch Yaw Roll" line, also from the middle of a longer text. Commas are allowed and the rotation can be left out.
-	 * False when the text has no such line.
-	 */
-	bool ParseBugItGo(const FString& Text, FPlace& OutPlace);
-
 	FPlace GetPlace(const FReprologBookmark& Bookmark);
 
 	/** Starts Play In Editor in the open map. Puts the player's pawn at the place as soon as it exists. False when already playing. */

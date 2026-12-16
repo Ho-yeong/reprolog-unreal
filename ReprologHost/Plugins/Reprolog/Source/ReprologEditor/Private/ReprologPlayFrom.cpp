@@ -22,29 +22,6 @@ namespace
 
 	FTSTicker::FDelegateHandle GPlaceHandle;
 
-	bool ReadNumber(const TCHAR*& Cursor, double& OutValue)
-	{
-		while (FChar::IsWhitespace(*Cursor) || *Cursor == TEXT(','))
-		{
-			++Cursor;
-		}
-		const TCHAR* Start = Cursor;
-		Cursor += *Cursor == TEXT('-') || *Cursor == TEXT('+') ? 1 : 0;
-		bool bDigits = false;
-		while (FChar::IsDigit(*Cursor) || *Cursor == TEXT('.'))
-		{
-			bDigits |= FChar::IsDigit(*Cursor);
-			++Cursor;
-		}
-		if (!bDigits)
-		{
-			Cursor = Start;
-			return false;
-		}
-		OutValue = FCString::Atod(*FString(static_cast<int32>(Cursor - Start), Start));
-		return true;
-	}
-
 	void PlacePlayer(APlayerController& Player, APawn& Pawn, const ReprologPlayFrom::FPlace& Place)
 	{
 		const bool bIsTest = false;
@@ -52,40 +29,6 @@ namespace
 		Pawn.TeleportTo(Place.Location, Place.Pawn.Get(FRotator(0.0, Place.View.Yaw, 0.0)), bIsTest, bNoCheck);
 		Player.SetControlRotation(Place.View);
 	}
-}
-
-bool ReprologPlayFrom::ParseBugItGo(const FString& Text, FPlace& OutPlace)
-{
-	const TCHAR* const Command = TEXT("BugItGo");
-	// The last one, because a log line can repeat the command's name before it.
-	const int32 Found = Text.Find(Command, ESearchCase::IgnoreCase, ESearchDir::FromEnd);
-	if (Found == INDEX_NONE)
-	{
-		return false;
-	}
-	const TCHAR* Cursor = *Text + Found + FCString::Strlen(Command);
-	double Numbers[6] = {};
-	int32 Count = 0;
-	while (Count < UE_ARRAY_COUNT(Numbers) && ReadNumber(Cursor, Numbers[Count]))
-	{
-		++Count;
-	}
-	// A position, or a position with a full rotation.
-	if (Count != 3 && Count != 6)
-	{
-		return false;
-	}
-	for (int32 Axis = 0; Axis < 3; ++Axis)
-	{
-		if (FMath::Abs(Numbers[Axis]) > HALF_WORLD_MAX)
-		{
-			return false;
-		}
-	}
-	OutPlace = FPlace();
-	OutPlace.Location = FVector(Numbers[0], Numbers[1], Numbers[2]);
-	OutPlace.View = FRotator(Numbers[3], Numbers[4], Numbers[5]).GetNormalized();
-	return true;
 }
 
 ReprologPlayFrom::FPlace ReprologPlayFrom::GetPlace(const FReprologBookmark& Bookmark)

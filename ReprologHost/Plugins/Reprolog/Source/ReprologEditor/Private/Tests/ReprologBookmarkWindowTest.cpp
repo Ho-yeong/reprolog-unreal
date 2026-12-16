@@ -4,8 +4,10 @@
 #include "Engine/World.h"
 #include "Framework/Docking/TabManager.h"
 #include "HAL/FileManager.h"
+#include "ImageUtils.h"
 #include "LevelEditorViewport.h"
 #include "Misc/AutomationTest.h"
+#include "Misc/FileHelper.h"
 #include "Misc/Paths.h"
 #include "ReprologBookmark.h"
 #include "ReprologBookmarkActions.h"
@@ -70,6 +72,18 @@ bool FReprologBookmarkWindowTest::RunTest(const FString& Parameters)
 	// The window itself, with the files above.
 	const TSharedRef<SReprologBookmarks> Window = SNew(SReprologBookmarks).Directory(Directory);
 	Window->SlatePrepass(1.0f);
+	if (!GUsingNullRHI)
+	{
+		// The screenshot is written after the bookmark. The window must not need to be opened again.
+		TestFalse(TEXT("No screenshot yet"), Window->HasScreenshot());
+		TArray<FColor> Pixels;
+		Pixels.Init(FColor::Red, 16);
+		TArray64<uint8> Png;
+		FImageUtils::PNGCompressImageArray(4, 4, Pixels, Png);
+		FFileHelper::SaveArrayToFile(Png, *ReprologBookmarkActions::GetScreenshotFile(Directory, Second));
+		Window->Update();
+		TestTrue(TEXT("Screenshot that came later"), Window->HasScreenshot());
+	}
 	TestTrue(TEXT("Delete"), ReprologBookmarkActions::Delete(Directory, First));
 	Window->Refresh();
 	TestEqual(TEXT("One is left"), ReprologBookmarkActions::LoadAll(Directory).Num(), 1);

@@ -12,6 +12,7 @@
 #include "GameFramework/Pawn.h"
 #include "GameFramework/PlayerController.h"
 #include "GeneralProjectSettings.h"
+#include "HAL/FileManager.h"
 #include "HAL/IConsoleManager.h"
 #include "HAL/PlatformTime.h"
 #include "ImageUtils.h"
@@ -237,7 +238,9 @@ bool FReprologBookmarker::TakeScreenshot(const UWorld& World, const FString& Fil
 		}
 		TArray64<uint8> Png;
 		FImageUtils::PNGCompressImageArray(Size.X, Size.Y, Pixels, Png);
-		if (Png.IsEmpty() || !FFileHelper::SaveArrayToFile(Png, *File))
+		// Moved into place when complete, so that the bookmark window never reads half a file.
+		const FString TempFile = File + TEXT(".tmp");
+		if (Png.IsEmpty() || !FFileHelper::SaveArrayToFile(Png, *TempFile) || !IFileManager::Get().Move(*File, *TempFile))
 		{
 			UE_LOG(LogReprolog, Warning, TEXT("Screenshot was not saved: %s"), *File);
 		}

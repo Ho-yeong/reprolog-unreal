@@ -6,8 +6,8 @@
 #include "Widgets/SCompoundWidget.h"
 #include "Widgets/Views/SListView.h"
 
-class SEditableTextBox;
 class SMultiLineEditableTextBox;
+class SSplitter;
 struct FReprologBookmark;
 struct FSlateDynamicImageBrush;
 
@@ -22,17 +22,21 @@ public:
 
 	void Construct(const FArguments& InArgs);
 	virtual ~SReprologBookmarks() override;
+	virtual void Tick(const FGeometry& AllottedGeometry, const double InCurrentTime, const float InDeltaTime) override;
 
 	/** Reads the directory again and keeps the selection. */
 	void Refresh();
+
+	/** Picks up files that appeared or disappeared since the last time. */
+	void Update();
+
+	bool HasScreenshot() const { return Screenshot.IsValid(); }
 
 private:
 	using FItem = TSharedPtr<FReprologBookmark>;
 
 	TSharedRef<ITableRow> MakeRow(FItem Item, const TSharedRef<STableViewBase>& Owner);
 	TSharedRef<SWidget> MakeDetails();
-	TSharedRef<SWidget> MakeBugItGoBar();
-	EActiveTimerReturnType CheckDirectory(double CurrentTime, float DeltaTime);
 	TArray<FString> FindFiles() const;
 	void OnSelected(FItem Item, ESelectInfo::Type SelectInfo);
 	void SaveNote();
@@ -41,10 +45,8 @@ private:
 	FText GetGoToolTip() const;
 	bool CanGo() const;
 	FText GetPlayToolTip() const;
-	FText GetPasteProblem() const;
 	FReply OnGo();
 	FReply OnPlay();
-	FReply OnPlayPasted();
 	FReply OnCopy();
 	FReply OnShowFile();
 	FReply OnDelete();
@@ -55,6 +57,9 @@ private:
 	FItem Selected;
 	TSharedPtr<SListView<FItem>> List;
 	TSharedPtr<SMultiLineEditableTextBox> NoteBox;
-	TSharedPtr<SEditableTextBox> PasteBox;
+	TSharedPtr<SSplitter> Splitter;
 	TSharedPtr<FSlateDynamicImageBrush> Screenshot;
+
+	/** The bookmark names a screenshot that is not on disk yet. It is written a moment after the bookmark. */
+	bool bScreenshotMissing = false;
 };

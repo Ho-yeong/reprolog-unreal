@@ -15,22 +15,14 @@ Bookmarks are saved in `Saved/Reprolog/Bookmarks`, one `.json` file and one `.pn
 
 ## Looking at bookmarks
 
-Open **Tools > Reprolog Bookmarks** in the editor. Select a bookmark to see its screenshot and details.
+Open **Tools > Reprolog Bookmarks** in the editor. Select a bookmark to see its screenshot and details. The details are beside the list, or below it when the window is taller than it is wide.
 
 - **Go to Location** opens the map, after asking about unsaved changes, and moves the level viewport to what the player saw. In a World Partition map the area around it is loaded. Double-clicking a bookmark does the same. Stop Play In Editor first.
-- **Play from Here** opens the map and starts Play In Editor with the pawn where it was and the player looking the same way. Health, quests and the rest of the game start fresh.
+- **Play from Here** opens the map and starts Play In Editor with the pawn where it was and the player looking the same way. Health, quests and the rest of the game start fresh. If your game gives the player a pawn later, for example after a menu, the pawn is moved when it appears, up to 60 seconds after the start.
 - **Note** is saved when you click somewhere else.
-- **Copy BugItGo** copies a console command for the same place.
+- **Copy BugItGo** copies an engine console command for the same place. It works without this plugin, but has no map name, so open the right map first.
 - **Show File** opens the folder with the bookmark's files. To share a bookmark, send both files. Put files you receive in `Saved/Reprolog/Bookmarks` and they appear in the list.
 - **Delete** removes the bookmark and its screenshot for good.
-
-## Playing from a BugItGo line
-
-Paste a `BugItGo` line into the box at the top of the window and press **Play**. The line can come from a bookmark, from the engine's `BugIt` command, or from the middle of a chat message.
-
-The line has no map name, so open the right map first.
-
-If your game gives the player a pawn later, for example after a menu, the pawn is moved when it appears, up to 60 seconds after the start.
 
 ## Good to know
 
