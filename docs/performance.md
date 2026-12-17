@@ -2,6 +2,8 @@
 
 Measured game thread time of Reprolog, in milliseconds per frame. One millisecond is 1/16 of a frame at 60 fps.
 
+"App running" means that the plugin writes its timestamped files. The Reprolog app does not turn this on yet, so the file it looks for was written by a test script.
+
 | | Average | Slowest 1% of frames | Slowest frame |
 |---|---|---|---|
 | Reprolog app not running, 60 fps | 0.003 | 0.017 or more | 0.026 |

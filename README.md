@@ -4,7 +4,9 @@ Bug bookmarks, game event log, teleport to the bug.
 
 ![Reprolog: bookmark a bug, go back to it. The bookmark window shows a screenshot, a note, the location and game values.](docs/images/overview.jpg)
 
-Reprolog for Unreal is an Unreal Engine plugin that writes what happens inside the game to files: map, player and camera position, game time, frame number, hitches, the input actions you register, and events you send from Blueprint. Each line carries a QueryPerformanceCounter timestamp, so the Reprolog desktop app can line it up with a bug report. Bug bookmarks, the event log and teleporting to a bookmark work without the app.
+Reprolog for Unreal is an Unreal Engine plugin for going back to a bug. One key saves the map, position, game values and a screenshot. The editor opens the same place again, or starts the game there. It also writes game events such as damage, map changes and hitches to the Output Log.
+
+The plugin is also made to work with the Reprolog desktop app, by writing timestamped files that the app can line up with a bug report. The app does not read these files yet. Everything above works without it.
 
 The plugin never connects to the internet. It writes only to your project's Saved folder.
 

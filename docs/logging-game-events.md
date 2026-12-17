@@ -1,6 +1,6 @@
 # Logging what happens in your game
 
-Reprolog writes game events to the Output Log under `LogReprolog`. This works without the Reprolog desktop app. While the app is running, hitches, map changes, watched values, Gameplay Effects and the two Reprolog nodes are also written to files with a timestamp.
+Reprolog writes game events to the Output Log under `LogReprolog`. This works without the Reprolog desktop app. The plugin can also write hitches, map changes, watched values, Gameplay Effects and the two Reprolog nodes to timestamped files for the app. The app does not use these files yet, so they are not written today.
 
 ![Maps, possession, player values, damage and hitches in the Output Log](images/event-log.png)
 
@@ -73,6 +73,8 @@ Right-click in a Blueprint graph and search for `Reprolog`.
 The nodes are removed from packaged games by default. To use them in packaged Development builds, turn on **Keep Nodes in Cooked Builds**.
 
 ## Key names
+
+This setting has no effect yet, because it needs a version of the Reprolog app that reads the plugin's files.
 
 For your own bug reports, Reprolog can also record which keys, mouse buttons and gamepad buttons you press. This is off by default. Each person turns it on for themselves in **Editor Preferences > Plugins > Reprolog > Record Key Names**.
 
