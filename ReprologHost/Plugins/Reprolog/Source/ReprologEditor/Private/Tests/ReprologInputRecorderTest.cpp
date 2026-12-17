@@ -103,6 +103,8 @@ bool FReprologInputRecorderTest::RunTest(const FString& Parameters)
 		FFileHelper::LoadFileToStringArray(Lines, *(State->Directory / FString::Printf(TEXT("seg-%u-0.jsonl"), FPlatformProcess::GetCurrentProcessId())));
 		FString JumpEvents;
 		TArray<FString> MoveEvents;
+		double LastMoveTime = 0.0;
+		double ShortestInterval = MAX_dbl;
 		for (const FString& Line : Lines)
 		{
 			TSharedPtr<FJsonObject> Object;
@@ -121,6 +123,13 @@ bool FReprologInputRecorderTest::RunTest(const FString& Parameters)
 			}
 			else if (TestEqual(TEXT("Only listed actions are written"), Action, FString(TEXT("IA_ReprologTestMove"))))
 			{
+				// Value changes alone are at least 33 ms apart. A new state is written at once.
+				const double Time = Object->GetNumberField(TEXT("q")) * FPlatformTime::GetSecondsPerCycle64();
+				if (Event == TEXT("triggered") && MoveEvents.Num() > 0 && MoveEvents.Last() == Event)
+				{
+					ShortestInterval = FMath::Min(ShortestInterval, Time - LastMoveTime);
+				}
+				LastMoveTime = Time;
 				MoveEvents.Add(Event);
 				if (Event == TEXT("triggered"))
 				{
@@ -130,8 +139,9 @@ bool FReprologInputRecorderTest::RunTest(const FString& Parameters)
 			}
 		}
 		TestEqual(TEXT("Button events"), JumpEvents, FString(TEXT("started+ triggered+ completed- ")));
-		AddInfo(FString::Printf(TEXT("\"q\" %d lines for 60 frames of stick movement"), MoveEvents.Num()));
-		TestTrue(TEXT("Stick movement is written, less often than every frame"), MoveEvents.Num() > 10 && MoveEvents.Num() < 50);
+		AddInfo(FString::Printf(TEXT("\"q\" %d lines for 60 frames of stick movement, %.1f ms apart or more"), MoveEvents.Num(), ShortestInterval * 1000.0));
+		TestTrue(TEXT("Stick movement is written"), MoveEvents.Num() > 10);
+		TestTrue(TEXT("Stick movement is written at most every 33 ms"), ShortestInterval > 0.0329);
 		TestTrue(TEXT("Stick starts and completes"), MoveEvents.Num() > 0 && MoveEvents[0] == TEXT("started") && MoveEvents.Last() == TEXT("completed"));
 		IFileManager::Get().DeleteDirectory(*State->Directory, false, true);
 		return true;

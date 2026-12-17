@@ -30,6 +30,12 @@ bool FReprologPlayFromTest::RunTest(const FString& Parameters)
 		}
 		return true;
 	};
+	// A slow computer can spend the whole wait on one frame. The view is set in the frame after the player appears.
+	const auto WaitForFrames = []
+	{
+		ADD_LATENT_AUTOMATION_COMMAND(FWaitLatentCommand(1.5f));
+		ADD_LATENT_AUTOMATION_COMMAND(FFunctionLatentCommand([Frames = 0]() mutable { return ++Frames > 3; }));
+	};
 	FAutomationEditorCommonUtils::CreateNewMap();
 
 	// Opens the bookmark's map.
@@ -41,7 +47,7 @@ bool FReprologPlayFromTest::RunTest(const FString& Parameters)
 	Bookmark.CameraRotation = FRotator(-30.0, 120.0, 0.0);
 	TestTrue(TEXT("Start from a bookmark"), ReprologPlayFrom::Start(Bookmark));
 	TestEqual(TEXT("Map"), GEditor->GetEditorWorldContext().World()->GetOutermost()->GetName(), Bookmark.Map);
-	ADD_LATENT_AUTOMATION_COMMAND(FWaitLatentCommand(1.5f));
+	WaitForFrames();
 	ADD_LATENT_AUTOMATION_COMMAND(FFunctionLatentCommand([Check, Bookmark] { return Check(Bookmark.PawnLocation, Bookmark.CameraRotation); }));
 	ADD_LATENT_AUTOMATION_COMMAND(FEndPlayMapCommand());
 	ADD_LATENT_AUTOMATION_COMMAND(FWaitLatentCommand(0.5f));
@@ -55,7 +61,7 @@ bool FReprologPlayFromTest::RunTest(const FString& Parameters)
 		TestTrue(TEXT("Start from a place"), ReprologPlayFrom::Start(Place));
 		return true;
 	}));
-	ADD_LATENT_AUTOMATION_COMMAND(FWaitLatentCommand(1.5f));
+	WaitForFrames();
 	ADD_LATENT_AUTOMATION_COMMAND(FFunctionLatentCommand([Check] { return Check(FVector(-400.0, 250.0, 600.0), FRotator(-10.0, 45.0, 0.0)); }));
 	ADD_LATENT_AUTOMATION_COMMAND(FEndPlayMapCommand());
 	return true;

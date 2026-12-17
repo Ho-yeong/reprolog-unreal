@@ -26,6 +26,7 @@ namespace
 		FString Directory;
 		TUniquePtr<FReprologWriter> Writer;
 		TUniquePtr<FReprologSampler> Sampler;
+		uint64 StallFrame = 0;
 	};
 }
 
@@ -60,7 +61,7 @@ bool FReprologSamplerTest::RunTest(const FString& Parameters)
 		return true;
 	}));
 	ADD_LATENT_AUTOMATION_COMMAND(FWaitLatentCommand(3.0f));
-	ADD_LATENT_AUTOMATION_COMMAND(FFunctionLatentCommand([] { FPlatformProcess::Sleep(0.3f); return true; }));
+	ADD_LATENT_AUTOMATION_COMMAND(FFunctionLatentCommand([State] { State->StallFrame = GFrameCounter; FPlatformProcess::Sleep(0.3f); return true; }));
 	ADD_LATENT_AUTOMATION_COMMAND(FWaitLatentCommand(0.5f));
 	ADD_LATENT_AUTOMATION_COMMAND(FEndPlayMapCommand());
 	ADD_LATENT_AUTOMATION_COMMAND(FWaitLatentCommand(0.5f));
@@ -73,7 +74,7 @@ bool FReprologSamplerTest::RunTest(const FString& Parameters)
 		FFileHelper::LoadFileToStringArray(Lines, *(State->Directory / FString::Printf(TEXT("seg-%u-0.jsonl"), FPlatformProcess::GetCurrentProcessId())));
 		const double SecondsPerCycle = FPlatformTime::GetSecondsPerCycle64();
 		int32 Samples = 0;
-		int32 LongHitches = 0;
+		TArray<int64> StallHitches;
 		TArray<double> Intervals;
 		double LastTime = 0.0;
 		double LastGameTime = -1.0;
@@ -101,11 +102,17 @@ bool FReprologSamplerTest::RunTest(const FString& Parameters)
 			else if (Object->GetStringField(TEXT("type")) == TEXT("hitch"))
 			{
 				AddInfo(Line);
-				// The first frames of play can be as slow as the 300 ms frame.
-				LongHitches += Object->GetNumberField(TEXT("ms")) >= 300.0 && Object->GetNumberField(TEXT("game_time")) > 1.0 ? 1 : 0;
+				// Only the frame made slow above. The computer itself can stall at any other time.
+				const int64 Frame = static_cast<int64>(Object->GetNumberField(TEXT("frame")));
+				const int64 StallFrame = static_cast<int64>(State->StallFrame);
+				if (Object->GetNumberField(TEXT("ms")) >= 300.0 && (Frame == StallFrame || Frame == StallFrame + 1))
+				{
+					StallHitches.Add(Frame);
+				}
 			}
 		}
-		TestEqual(TEXT("The 300 ms frame is one hitch"), LongHitches, 1);
+		TestTrue(TEXT("The 300 ms frame is a hitch"), StallHitches.Num() > 0);
+		TestEqual(TEXT("A frame is one hitch at most"), TSet<int64>(StallHitches).Num(), StallHitches.Num());
 		if (TestTrue(TEXT("Samples exist"), Last.IsValid() && Samples > 1))
 		{
 			AddInfo(Lines.Last(1));
