@@ -1,7 +1,7 @@
 # Copyright 2026 STUDIO3F. Licensed under the Apache License, Version 2.0.
 #
 # Builds one source zip per engine version from a single plugin source tree.
-#   pwsh scripts/package.ps1                          # zips for 5.5 5.6 5.7 5.8
+#   pwsh scripts/package.ps1                          # zips for 5.5 to 5.9
 #   pwsh scripts/package.ps1 -Versions 5.5,5.7 -Build # also runs RunUAT BuildPlugin on each unpacked zip
 #   pwsh scripts/package.ps1 -FabId <id>              # writes FabURL; the id is at the end of the listing's Publisher Portal URL
 #
@@ -9,7 +9,7 @@
 # and only when Source/ReprologMCP exists.
 [CmdletBinding()]
 param(
-	[string[]]$Versions = @('5.5', '5.6', '5.7', '5.8'),
+	[string[]]$Versions = @('5.5', '5.6', '5.7', '5.8', '5.9'),
 	[string]$PluginDir = (Join-Path $PSScriptRoot '../ReprologHost/Plugins/Reprolog'),
 	[string]$OutDir = (Join-Path $PSScriptRoot '../dist'),
 	[string]$McpModule = 'ReprologMCP',

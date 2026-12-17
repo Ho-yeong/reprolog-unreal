@@ -19,7 +19,7 @@ Reprolog(게임 QA 버그 리포트 데스크톱 앱, STUDIO3F)의 언리얼 엔
 | ReprologRuntime | Runtime | `.uplugin`에 `"TargetConfigurationDenyList": ["Shipping"]` |
 | ReprologNodes | UncookedOnly | Event/Context 노드(K2Node) |
 | ReprologEditor | Editor | |
-| ReprologMCP | Editor | UE 5.8 zip에만. LoadingPhase는 PostEngineInit. 레포 `.uplugin`에는 적지 않는다(`package.ps1`이 추가) |
+| ReprologMCP | Editor | UE 5.8 이상 zip에만. LoadingPhase는 PostEngineInit. 레포 `.uplugin`에는 적지 않는다(`package.ps1`이 추가) |
 
 Shipping 빌드에는 코드가 없어야 한다.
 
@@ -29,14 +29,14 @@ Event/Context를 일반 `BlueprintCallable` 함수로 만들지 않는다. `Deve
 
 ## 버전
 
-- UE 5.5 기준으로 개발. 5.5, 5.6, 5.7, 5.8 지원, Win64.
+- UE 5.5 기준으로 개발. 5.5, 5.6, 5.7, 5.8, 5.9 지원, Win64.
 - 5.5와 5.6은 첫 출시까지만 지원한다. 출시 뒤 호스트 프로젝트를 5.7로 옮기고(시작 전에 확인받기), 그때까지는 5.5에서 빌드되게 둔다. 두 버전용 소스는 태그 `ue5.5-5.6`에 남긴다. 첫 출시 전에 코드가 바뀌면 출시 커밋에 새 태그를 만들고 README 링크를 바꾼다(올린 태그는 옮기지 않는다). Fab에는 5.7 이상만 올린다.
 - 5.5에 없는 API는 쓰지 않거나 `ENGINE_MINOR_VERSION`으로 분기한다.
 
 ## 배포
 
-- Fab에는 엔진 버전마다 zip을 따로 올린다. 소스는 하나이고 `scripts/package.ps1`이 버전별 zip 넷을 만든다.
-- 스크립트가 `.uplugin`의 `EngineVersion`을 채운다. ReprologMCP와 ToolsetRegistry 의존은 5.8 zip에만 넣는다.
+- Fab에는 엔진 버전마다 zip을 따로 올린다. 소스는 하나이고 `scripts/package.ps1`이 버전별 zip을 만든다.
+- 스크립트가 `.uplugin`의 `EngineVersion`을 채운다. ReprologMCP와 ToolsetRegistry 의존은 5.8 이상 zip에만 넣는다.
 - Fab 기술 요건(2026-09-21판 확인): 최초 제출은 최신 엔진 버전을 지원해야 하고(4.2.2.b), Epic은 기본으로 최신 세 버전만 빌드하며 그 전 버전은 요청해야 한다(4.3.6.2.d). `.uplugin`에 `FabURL`이 필요하므로 목록 초안의 ID로 `package.ps1 -FabId <ID>`를 돌린다. 실험 플러그인 의존은 설명에 밝히면 된다(4.3.1.d). 생성형 AI 사용은 표시한다(1.8.8.a).
 - Fab에서 받은 플러그인은 엔진의 `Engine/Plugins/Fab`에 설치된다(4.3.6.3.a).
 - Fab 문서는 `Content` 폴더도 필수라고 하지만 기술 요건은 쓰지 않는 폴더를 금지한다. `Config/FilterPlugin.ini`는 넣고 빈 `Content`는 넣지 않는다.

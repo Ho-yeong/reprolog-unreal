@@ -95,6 +95,22 @@ namespace
 		}
 	}
 
+	bool IsActiveHandle(const FProperty& Property, const void* Address)
+	{
+		const FStructProperty* Struct = CastField<FStructProperty>(&Property);
+		if (!Struct)
+		{
+			return false;
+		}
+		// UE 5.9 and later. The old Handle property is still there, but is never set.
+		if (const FUInt32Property* Value = FindFProperty<FUInt32Property>(Struct->Struct, TEXT("HandleValue")))
+		{
+			return Value->GetPropertyValue_InContainer(Address) != 0;
+		}
+		const FIntProperty* Value = FindFProperty<FIntProperty>(Struct->Struct, TEXT("Handle"));
+		return Value && Value->GetPropertyValue_InContainer(Address) != INDEX_NONE;
+	}
+
 	FString ReadObjectName(const FProperty& Property, const void* Address)
 	{
 		const FObjectPropertyBase* Object = CastField<FObjectPropertyBase>(&Property);
@@ -388,10 +404,7 @@ void UReprologValueWatcher::ListenToEffects(APawn& Pawn, UActorComponent& Abilit
 				CallLibrary(TEXT("EffectContextGetEffectCauser"), Type, Context, [&Causer](const FProperty& Actor, const void* Address) { Causer = ReadObjectName(Actor, Address); });
 			});
 			// Only effects with a duration stay active, so instant effects have no name here. Asking for it would log an error.
-			const FStructProperty* ActiveStruct = CastField<FStructProperty>(Active);
-			const FIntProperty* Id = ActiveStruct ? FindFProperty<FIntProperty>(ActiveStruct->Struct, TEXT("Handle")) : nullptr;
-			const bool bActive = Id && Id->GetPropertyValue_InContainer(Active->ContainerPtrToValuePtr<void>(Params)) != INDEX_NONE;
-			if (bActive)
+			if (IsActiveHandle(*Active, Active->ContainerPtrToValuePtr<void>(Params)))
 			{
 				CallLibrary(TEXT("GetGameplayEffectFromActiveEffectHandle"), *Active, Active->ContainerPtrToValuePtr<void>(Params), [&Effect](const FProperty& Type, const void* Address) { Effect = ReadObjectName(Type, Address); });
 			}

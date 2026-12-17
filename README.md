@@ -27,7 +27,7 @@ Early development. There is no release yet.
 
 ## Supported versions
 
-Target: Unreal Engine 5.5–5.8, Win64.
+Target: Unreal Engine 5.5–5.9, Win64.
 
 The first release is the last one for Unreal Engine 5.5 and 5.6. Later versions need 5.7 or newer. The source for 5.5 and 5.6 stays available under the tag [`ue5.5-5.6`](https://github.com/Ho-yeong/reprolog-unreal/tree/ue5.5-5.6), without further updates.
 
