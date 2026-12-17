@@ -63,7 +63,7 @@ Find-Text 'service names' '\b(cloudflare|paddle|resend|wrangler)\b' $rules
 Find-Text 'internal documents' 'project-docs|handoff|/mnt/' $rules
 Find-Text 'personal paths' '[a-z]:[\\/]+Users[\\/]|/c/Users/' $rules
 Find-Text 'email addresses' '[a-z0-9._%+-]+@[a-z0-9-]+(\.[a-z0-9-]+)*\.[a-z]{2,}' $rules
-Find-Text 'Korean text' '[\x{1100}-\x{11FF}\x{3130}-\x{318F}\x{AC00}-\x{D7A3}]' $(if ($Path) { @() } else { @('CLAUDE.md', 'docs/spikes') })
+Find-Text 'Korean text' '[\x{1100}-\x{11FF}\x{3130}-\x{318F}\x{AC00}-\x{D7A3}]' $(if ($Path) { @() } else { @('CLAUDE.md') })
 $names = if ($Path) { @(Get-ChildItem $root -Recurse -Force -File | ForEach-Object Name) } else { @(git -C $root -c core.quotepath=off ls-files) }
 Write-Result 'env files' @($names | Where-Object { $_ -match '(^|/)\.env[^/]*$|\.env$|\.dev\.vars' })
 

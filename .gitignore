@@ -17,3 +17,6 @@ dist/
 # Visual Studio solution upgrade leftovers (contain local paths)
 Backup/
 UpgradeLog*.htm
+
+# Internal plans, kept off this public repository
+CLAUDE.local.md

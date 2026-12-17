@@ -10,11 +10,6 @@ Reprolog(게임 QA 버그 리포트 데스크톱 앱, STUDIO3F)의 언리얼 엔
 - 플러그인은 "받아쓰기 장치"다. 게임 안 정보(맵, 위치, 게임 시간, 프레임, 히치, 등록한 입력 동작, 개발자 이벤트)를 QPC 시각으로 파일에 적는다.
 - 하지 않는 것: 네트워크 연결, 로그인, 영상·화면 녹화, 소리, OS 전역 입력.
 - 단독 v1: 세션 정보, 맵·스트리밍, 플레이어·카메라 위치 10Hz 샘플, 게임 시간·프레임·FPS·히치, 등록한 입력 동작, Reprolog Event/Context 노드, 자동 기록, 버그 북마크, 재현 위치로 가기, 설정 패널.
-- Unreal MCP 도구 묶음은 v1 다음.
-- v1 다음 후보: Play from Here에서 당시 상태 되돌리기. 게임 전체를 자동으로 되돌리는 것은 하지 않는다(무엇을 어떤 순서로 되돌릴지 플러그인이 알 수 없다).
-  1. 북마크에 저장된 플레이어 값 다시 넣기. 켜고 끄는 선택. 값만 바꾸면 UI나 사망 처리가 따라오지 않을 수 있으므로, 일반 변수와 GAS 속성에서 먼저 시험한다.
-  2. 게임이 받아서 직접 되돌리는 복원 신호(블루프린트와 C++).
-  3. 북마크에 게임의 세이브 파일을 연결해 2번으로 불러오기. 1번과 2번 다음.
 
 ## 모듈
 
@@ -23,27 +18,23 @@ Reprolog(게임 QA 버그 리포트 데스크톱 앱, STUDIO3F)의 언리얼 엔
 | ReprologRuntime | Runtime | `.uplugin`에 `"TargetConfigurationDenyList": ["Shipping"]` |
 | ReprologNodes | UncookedOnly | Event/Context 노드(K2Node) |
 | ReprologEditor | Editor | |
-| ReprologMCP | Editor | UE 5.8 이상 zip에만. LoadingPhase는 PostEngineInit. 레포 `.uplugin`에는 적지 않는다(`package.ps1`이 추가) |
 
 Shipping 빌드에는 코드가 없어야 한다.
 
 `.uplugin`의 `"EnabledByDefault": false`를 지우지 않는다. 지우면 C++ 코드가 없는 프로젝트의 `Plugins` 폴더에 넣었을 때 엔진이 패키지에 플러그인을 빌드하지 않아, Development 게임이 시작하자마자 꺼진다. Epic의 `BuildPlugin`은 결과물에서 이 줄을 지우므로, 그 결과물을 프로젝트 폴더에 넣어 시험할 때는 다시 적는다. 사용자에게는 에디터를 켤 때 알림과 Fix 버튼으로 알린다(`ReprologPackageCheck`). 엔진에 설치한 플러그인은 이 줄이 없어도 기본이 꺼짐이다(5.8 엔진에 설치해 확인).
 
-Event/Context를 일반 `BlueprintCallable` 함수로 만들지 않는다. `DevelopmentOnly`를 붙여도 Shipping에서 크래시한다(`docs/spikes/S2-input.md`). 커스텀 K2Node로 만들고, 쿡할 때 기본은 제거, 프로젝트 설정을 켜면 엔진 콘솔 명령 호출로 펼친다. 노드에 출력 데이터 핀을 두지 않는다.
+Event/Context를 일반 `BlueprintCallable` 함수로 만들지 않는다. `DevelopmentOnly`를 붙여도 Shipping에서 크래시한다(모듈이 없어 함수 참조가 null이고, 쿡과 빌드는 성공하므로 실행 전에는 드러나지 않는다). 커스텀 K2Node로 만들고, 쿡할 때 기본은 제거, 프로젝트 설정을 켜면 엔진 콘솔 명령 호출로 펼친다. 노드에 출력 데이터 핀을 두지 않는다.
 
 ## 버전
 
 - UE 5.5 기준으로 개발. 5.5, 5.6, 5.7, 5.8, 5.9 지원, Win64.
-- 5.5와 5.6은 첫 출시까지만 지원한다. 출시 뒤 호스트 프로젝트를 5.7로 옮기고(시작 전에 확인받기), 그때까지는 5.5에서 빌드되게 둔다. 두 버전용 소스는 태그 `ue5.5-5.6`에 남긴다. 첫 출시 전에 코드가 바뀌면 출시 커밋에 새 태그를 만들고 README 링크를 바꾼다(올린 태그는 옮기지 않는다). Fab 첫 제출에는 5.5와 5.6 zip도 함께 올리고(Epic이 기본으로 빌드하는 것은 최신 세 버전이라 두 버전은 요청해야 한다), 그다음 업데이트부터는 5.7 이상만 올린다.
+- 5.5와 5.6은 첫 출시까지만 지원한다. 그때까지는 5.5에서 빌드되게 둔다.
+- 올린 태그는 옮기지 않는다.
 - 5.5에 없는 API는 쓰지 않거나 `ENGINE_MINOR_VERSION`으로 분기한다.
 
 ## 배포
 
-- Fab에는 엔진 버전마다 zip을 따로 올린다. 소스는 하나이고 `scripts/package.ps1`이 버전별 zip을 만든다.
-- 스크립트가 `.uplugin`의 `EngineVersion`을 채운다. ReprologMCP와 ToolsetRegistry 의존은 5.8 이상 zip에만 넣는다.
-- Fab 기술 요건(2026-09-21판 확인): 최초 제출은 최신 엔진 버전을 지원해야 하고(4.2.2.b), Epic은 기본으로 최신 세 버전만 빌드하며 그 전 버전은 요청해야 한다(4.3.6.2.d). `.uplugin`에 `FabURL`이 필요하므로 목록 초안의 ID로 `package.ps1 -FabId <ID>`를 돌린다. 실험 플러그인 의존은 설명에 밝히면 된다(4.3.1.d). 생성형 AI 사용은 표시한다(1.8.8.a).
-- Fab에서 받은 플러그인은 엔진의 `Engine/Plugins/Fab`에 설치된다(4.3.6.3.a).
-- Fab 문서는 `Content` 폴더도 필수라고 하지만 기술 요건은 쓰지 않는 폴더를 금지한다. `Config/FilterPlugin.ini`는 넣고 빈 `Content`는 넣지 않는다.
+- 소스는 하나이고 `scripts/package.ps1`이 엔진 버전별 zip을 만들며 `.uplugin`의 `EngineVersion`을 채운다.
 - zip에 Binaries, Intermediate, LICENSE, NOTICE 등 별도 라이선스 파일을 넣지 않는다(저작권자 STUDIO3F가 Fab EULA로 따로 배포, Apache 2.0은 GitHub에만).
 
 ## 라이선스·상표
@@ -55,7 +46,7 @@ Event/Context를 일반 `BlueprintCallable` 함수로 만들지 않는다. `Deve
 ## 입력
 
 - 프로젝트 설정에 등록한 Input Action만 기록한다.
-- "모든 동작 기록"은 선택, 기본 끔. 스파이크 S2에서 매끄러울 때만 만든다.
+- "모든 동작 기록"은 선택, 기본 끔.
 - 키 이름 기록은 에디터 모듈에서만, PIE 뷰포트에 포커스가 있을 때만, 개인 에디터 설정(`EditorPerProjectUserSettings`)으로만, 기본 끔.
   - 설정은 Editor Preferences > Plugins > Reprolog의 `Record Key Names`. 포커스가 게임 뷰포트 자체에 있을 때만 쓴다(입력칸은 위젯이라 자동으로 빠진다). 콘솔이 열려 있으면 쓰지 않는다. 입력칸 없이 키로 글자를 만드는 게임은 구분할 수 없어, 켜지 말라고 안내한다. 켜져 있으면 북마크 창 위쪽과, 에디터를 켠 뒤 첫 PIE 때 알림으로 보여 준다(프로젝트 기본 설정 파일로 팀원에게 켜질 수 있으므로).
 - 입력한 글자(텍스트)는 어떤 경우에도 기록하지 않는다.
@@ -112,7 +103,8 @@ Event/Context를 일반 `BlueprintCallable` 함수로 만들지 않는다. `Deve
 
 ## 일하는 방식
 
-- 태스크 하나씩. 스파이크 결과는 `docs/spikes/`에 적는다.
+- 태스크 하나씩.
+- 앞으로의 계획, 배포 전략, 시험 기록은 이 레포에 적지 않는다. `CLAUDE.local.md`(git에서 제외)나 비공개 레포에 적는다.
 - 빌드로 확인한 것만 "됐다"고 말한다. 못 돌린 확인은 못 돌렸다고 적는다.
 - 커밋은 Conventional Commits(`feat:`, `fix:`, `chore:`, `docs:`).
 
@@ -121,7 +113,7 @@ Event/Context를 일반 `BlueprintCallable` 함수로 만들지 않는다. `Deve
 첫 push 전, 모든 push 전, Fab zip을 만들 때마다 돌린다. 하나라도 걸리면 멈추고 사람에게 보여 준다. 사람 실수를 거르는 것이 목적이다.
 
 - (a) 비밀값: `gitleaks detect --source . --log-opts="--all"`(작업 트리와 git 기록 전체)와 `gitleaks dir <zip을 푼 폴더>`.
-- (b) 내부 정보 grep: Reprolog 서버 호스트(`reprolog.app`의 하위 도메인, `workers.dev`), 토큰 모양 문자열, `.env`·`.dev.vars`, 서비스 이름(Cloudflare, Paddle, Resend, wrangler), 기획·핸드오프 경로(`project-docs`, `handoff`, `/mnt/`), 개인 경로(`C:\Users\`), 이메일 주소. 한글은 이 CLAUDE.md와 `docs/spikes/` 밖(소스·설정·README·Fab 문서)에서 나오면 걸린다.
+- (b) 내부 정보 grep: Reprolog 서버 호스트(`reprolog.app`의 하위 도메인, `workers.dev`), 토큰 모양 문자열, `.env`·`.dev.vars`, 서비스 이름(Cloudflare, Paddle, Resend, wrangler), 기획·핸드오프 경로(`project-docs`, `handoff`, `/mnt/`), 개인 경로(`C:\Users\`), 이메일 주소. 한글은 이 CLAUDE.md 밖(소스·설정·README·Fab 문서)에서 나오면 걸린다.
 - (c) 엔진 소스: Epic 엔진 소스를 통째로 옮긴 파일, `Engine/Source` 경로, `Copyright Epic Games` 머리말이 없어야 한다.
 - (d) 커밋 작성자 이메일이 GitHub noreply 주소인지(`git log --format=%ae`). 개인 메일이면 멈춘다. 규칙이 생기기 전에 공개된 커밋 3개(`7e64f8c`, `629ff3c`, `cb1abe3`)만 예외다.
 - (e) 결과(명령, 걸린 것 없음 또는 걸린 것과 처리)를 push 보고·PR 설명에 적는다. 돌리지 못한 검사는 못 돌렸다고 적는다.
