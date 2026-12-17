@@ -2,6 +2,7 @@
 
 #include "Editor.h"
 #include "Engine/World.h"
+#include "Framework/Application/SlateApplication.h"
 #include "Framework/Docking/TabManager.h"
 #include "HAL/FileManager.h"
 #include "ImageUtils.h"
@@ -17,6 +18,7 @@
 #include "Tests/AutomationEditorCommon.h"
 #include "ToolMenus.h"
 #include "Widgets/Docking/SDockTab.h"
+#include "Widgets/SWindow.h"
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -117,6 +119,57 @@ bool FReprologBookmarkWindowTest::RunTest(const FString& Parameters)
 		}
 	}
 	IFileManager::Get().DeleteDirectory(*Directory, false, true);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FReprologFirstBookmarkTest, "Reprolog.BookmarkWindowFirst", EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+// The window is open and empty when the first bookmark is saved.
+bool FReprologFirstBookmarkTest::RunTest(const FString& Parameters)
+{
+	if (GUsingNullRHI)
+	{
+		AddInfo(TEXT("Not run: needs a renderer"));
+		return true;
+	}
+	const FString Directory = FPaths::ConvertRelativePathToFull(FPaths::ProjectIntermediateDir() / TEXT("ReprologFirstBookmarkTest"));
+	IFileManager::Get().DeleteDirectory(*Directory, false, true);
+	const TSharedRef<SReprologBookmarks> Bookmarks = SNew(SReprologBookmarks).Directory(Directory);
+	const TSharedRef<SWindow> Window = SNew(SWindow).ClientSize(FVector2D(900.0, 600.0)).FocusWhenFirstShown(false)[Bookmarks];
+	FSlateApplication::Get().AddWindow(Window);
+	ADD_LATENT_AUTOMATION_COMMAND(FWaitLatentCommand(1.0f));
+	ADD_LATENT_AUTOMATION_COMMAND(FFunctionLatentCommand([this, Directory, Bookmarks]
+	{
+		TestEqual(TEXT("Empty at first"), Bookmarks->GetNumShown(), 0);
+		FReprologBookmark Bookmark;
+		Bookmark.Id = TEXT("20260101-000000-000");
+		Bookmark.Map = TEXT("/Engine/Maps/Templates/Template_Default");
+		Bookmark.Screenshot = Bookmark.Id + TEXT(".png");
+		Bookmark.Save(Directory);
+		Bookmarks->Update();
+		return true;
+	}));
+	ADD_LATENT_AUTOMATION_COMMAND(FWaitLatentCommand(0.5f));
+	ADD_LATENT_AUTOMATION_COMMAND(FFunctionLatentCommand([Directory, Bookmarks]
+	{
+		TArray<FColor> Pixels;
+		Pixels.Init(FColor::Red, 320 * 180);
+		TArray64<uint8> Png;
+		FImageUtils::PNGCompressImageArray(320, 180, Pixels, Png);
+		FFileHelper::SaveArrayToFile(Png, *(Directory / TEXT("20260101-000000-000.png")));
+		Bookmarks->Update();
+		return true;
+	}));
+	ADD_LATENT_AUTOMATION_COMMAND(FWaitLatentCommand(0.5f));
+	ADD_LATENT_AUTOMATION_COMMAND(FFunctionLatentCommand([this, Directory, Bookmarks, Window]
+	{
+		const FVector2D Size = Bookmarks->GetShownScreenshotSize();
+		TestTrue(FString::Printf(TEXT("Screenshot is on screen, %s"), *Size.ToString()), Size.X > 100.0 && Size.Y > 50.0);
+		TestEqual(TEXT("Shape is kept"), Size.X / FMath::Max(Size.Y, 1.0), 320.0 / 180.0, 0.05);
+		Window->RequestDestroyWindow();
+		IFileManager::Get().DeleteDirectory(*Directory, false, true);
+		return true;
+	}));
 	return true;
 }
 

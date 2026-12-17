@@ -27,7 +27,6 @@
 #include "Widgets/Layout/SBox.h"
 #include "Widgets/Layout/SExpandableArea.h"
 #include "Widgets/Layout/SGridPanel.h"
-#include "Widgets/Layout/SScaleBox.h"
 #include "Widgets/Layout/SScrollBox.h"
 #include "Widgets/Layout/SSplitter.h"
 #include "Widgets/Layout/SWrapBox.h"
@@ -268,13 +267,14 @@ TSharedRef<SWidget> SReprologBookmarks::MakeDetails()
 		[
 			SNew(SBox).HeightOverride(this, &SReprologBookmarks::GetScreenshotHeight)
 			[
-				SNew(SBorder).BorderImage(FAppStyle::GetBrush("Brushes.Recessed")).Padding(0.0f)
+				SNew(SBorder).BorderImage(FAppStyle::GetBrush("Brushes.Recessed")).Padding(0.0f).HAlign(HAlign_Center)
 				[
-					SNew(SScaleBox).Stretch(EStretch::ScaleToFit)
+					// Never collapsed: a collapsed picture stayed collapsed when the first bookmark came while the window was open.
+					SNew(SBox).WidthOverride(this, &SReprologBookmarks::GetScreenshotWidth)
 					[
-						SNew(SImage)
+						SAssignNew(ScreenshotImage, SImage)
 						.Image_Lambda([this]() -> const FSlateBrush* { return Screenshot.Get(); })
-						.Visibility_Lambda([this] { return Screenshot ? EVisibility::HitTestInvisible : EVisibility::Collapsed; })
+						.Visibility(EVisibility::HitTestInvisible)
 					]
 				]
 			]
@@ -560,6 +560,21 @@ FOptionalSize SReprologBookmarks::GetScreenshotHeight() const
 	const auto Panel = Details->GetTickSpaceGeometry().GetLocalSize();
 	const auto Image = Screenshot->GetImageSize();
 	return static_cast<float>(FMath::Min(Panel.X * Image.Y / Image.X, Panel.Y * 0.6));
+}
+
+FOptionalSize SReprologBookmarks::GetScreenshotWidth() const
+{
+	if (!Screenshot)
+	{
+		return 0.0f;
+	}
+	const auto Image = Screenshot->GetImageSize();
+	return static_cast<float>(GetScreenshotHeight().Get() * Image.X / Image.Y);
+}
+
+FVector2D SReprologBookmarks::GetShownScreenshotSize() const
+{
+	return ScreenshotImage && ScreenshotImage->GetVisibility().IsVisible() ? FVector2D(ScreenshotImage->GetTickSpaceGeometry().GetLocalSize()) : FVector2D::ZeroVector;
 }
 
 FText SReprologBookmarks::GetEmptyText() const

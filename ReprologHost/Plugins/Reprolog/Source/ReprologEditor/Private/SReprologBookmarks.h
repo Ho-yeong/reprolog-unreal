@@ -37,6 +37,9 @@ public:
 	int32 GetNumShown() const { return Items.Num(); }
 	bool HasScreenshot() const { return Screenshot.IsValid(); }
 
+	/** How large the selected screenshot is on screen. Zero when it is not shown. */
+	FVector2D GetShownScreenshotSize() const;
+
 private:
 	using FItem = TSharedPtr<FReprologBookmark>;
 
@@ -56,6 +59,7 @@ private:
 	const FSlateBrush* GetThumbnail(const FReprologBookmark& Bookmark);
 
 	FOptionalSize GetScreenshotHeight() const;
+	FOptionalSize GetScreenshotWidth() const;
 	FText GetEmptyText() const;
 	FText GetTitle() const;
 	FText GetTime() const;
@@ -77,6 +81,7 @@ private:
 	TSharedPtr<SSplitter> Splitter;
 	TSharedPtr<SListView<FItem>> List;
 	TSharedPtr<SWidget> Details;
+	TSharedPtr<SWidget> ScreenshotImage;
 	TSharedPtr<SMultiLineEditableTextBox> NoteBox;
 	TSharedPtr<SGridPanel> Info;
 	TSharedPtr<SGridPanel> MoreInfo;
