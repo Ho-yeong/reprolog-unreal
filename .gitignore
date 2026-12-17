@@ -20,3 +20,4 @@ UpgradeLog*.htm
 
 # Internal plans, kept off this public repository
 CLAUDE.local.md
+.plan/
