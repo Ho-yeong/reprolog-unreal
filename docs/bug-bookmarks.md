@@ -2,6 +2,8 @@
 
 Press **F6** while the game is running to save a bookmark of what you see. This works in Play In Editor and in packaged Development builds, without the Reprolog desktop app.
 
+![Press F6 while playing to save a bookmark](images/press-f6.jpg)
+
 A bookmark holds:
 
 - the map, the position and rotation of the pawn and the camera, the field of view
@@ -17,12 +19,18 @@ Bookmarks are saved in `Saved/Reprolog/Bookmarks`, one `.json` file and one `.pn
 
 Open **Tools > Reprolog Bookmarks** in the editor. Select a bookmark to see its screenshot and details, or search for a word in the map name or the note. The details are beside the list, or below it when the window is taller than it is wide.
 
+![The bookmark list with a screenshot, note, location and game values](images/bookmark-list.jpg)
+
 - **Go to Location** opens the map, after asking about unsaved changes, and moves the level viewport to what the player saw. In a World Partition map the area around it is loaded. Double-clicking a bookmark does the same. Stop Play In Editor first.
 - **Play from Here** opens the map and starts Play In Editor with the pawn where it was and the player looking the same way. Health, quests and the rest of the game start fresh. If your game gives the player a pawn later, for example after a menu, the pawn is moved when it appears, up to 60 seconds after the start.
 - **Note** is saved when you click somewhere else.
 - The **copy** icon (Copy BugItGo) copies an engine console command for the same place. It works without this plugin, but has no map name, so open the right map first.
 - The **folder** icon opens the folder with the bookmark's files. To share a bookmark, send both files. Put files you receive in `Saved/Reprolog/Bookmarks` and they appear in the list.
 - The **delete** icon removes, after asking, the bookmark and its screenshot for good.
+
+![Go to Location: the bookmark beside the level editor at the same place](images/go-to-location.jpg)
+
+![Play from Here: the bookmark beside the game started at the same place](images/play-from-here.jpg)
 
 ## Good to know
 

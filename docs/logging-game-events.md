@@ -2,6 +2,8 @@
 
 Reprolog writes game events to the Output Log under `LogReprolog`. This works without the Reprolog desktop app. While the app is running, hitches, map changes, watched values, Gameplay Effects and the two Reprolog nodes are also written to files with a timestamp.
 
+![Maps, possession, player values, damage and hitches in the Output Log](images/event-log.png)
+
 Every game handles health, death, saving and UI in its own way. Pick the row that matches yours. You can combine them.
 
 ## Quick guide
@@ -21,6 +23,8 @@ Every game handles health, death, saving and UI in its own way. Pick the row tha
 | Anything else | Quest steps, boss phases, checkpoints | **Reprolog Event** for a moment, **Reprolog Context** for a state that lasts |
 
 All settings are in **Project Settings > Plugins > Reprolog**.
+
+![The Reprolog page in Project Settings](images/settings.png)
 
 ## Watched Player Values
 
@@ -60,6 +64,8 @@ To log an ability, put a Reprolog Event node after Activate Ability.
 ## Reprolog Event and Reprolog Context nodes
 
 Right-click in a Blueprint graph and search for `Reprolog`.
+
+![The Reprolog Event and Reprolog Context nodes in an event graph](images/blueprint-nodes.png)
 
 - **Reprolog Event**: something happened now. Name `Player died`, Value `Fell into lava`.
 - **Reprolog Context**: a state that stays until it changes. Key `Quest`, Value `3`.
