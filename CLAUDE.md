@@ -36,6 +36,9 @@ Event/Context를 일반 `BlueprintCallable` 함수로 만들지 않는다. `Deve
 
 - Fab에는 엔진 버전마다 zip을 따로 올린다. 소스는 하나이고 `scripts/package.ps1`이 버전별 zip 넷을 만든다.
 - 스크립트가 `.uplugin`의 `EngineVersion`을 채운다. ReprologMCP와 ToolsetRegistry 의존은 5.8 zip에만 넣는다.
+- Fab 기술 요건(2026-09-21판 확인): 최초 제출은 최신 엔진 버전을 지원해야 하고(4.2.2.b), Epic은 기본으로 최신 세 버전만 빌드하며 그 전 버전은 요청해야 한다(4.3.6.2.d). `.uplugin`에 `FabURL`이 필요하므로 목록 초안의 ID로 `package.ps1 -FabId <ID>`를 돌린다. 실험 플러그인 의존은 설명에 밝히면 된다(4.3.1.d). 생성형 AI 사용은 표시한다(1.8.8.a).
+- Fab에서 받은 플러그인은 엔진의 `Engine/Plugins/Fab`에 설치된다(4.3.6.3.a).
+- Fab 문서는 `Content` 폴더도 필수라고 하지만 기술 요건은 쓰지 않는 폴더를 금지한다. `Config/FilterPlugin.ini`는 넣고 빈 `Content`는 넣지 않는다.
 - zip에 Binaries, Intermediate, LICENSE, NOTICE 등 별도 라이선스 파일을 넣지 않는다(저작권자 STUDIO3F가 Fab EULA로 따로 배포, Apache 2.0은 GitHub에만).
 
 ## 라이선스·상표
