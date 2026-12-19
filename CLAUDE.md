@@ -21,6 +21,8 @@ Reprolog(게임 QA 버그 리포트 데스크톱 앱, STUDIO3F)의 언리얼 엔
 
 Shipping 빌드에는 코드가 없어야 한다.
 
+모듈마다 모듈 폴더 바로 아래에 `Public/`과 `Private/`가 있고 둘 다 파일이 있어야 한다(Fab 기술 심사 항목, 2026-12 첫 제출에서 ReprologEditor가 걸렸다). git은 빈 폴더를 올리지 않으므로 `Public/`에는 실제 공개 헤더를 둔다. `publish-gate`와 `prepush-check.ps1`(f)가 확인한다.
+
 `.uplugin`의 `"EnabledByDefault": false`를 지우지 않는다. 지우면 C++ 코드가 없는 프로젝트의 `Plugins` 폴더에 넣었을 때 엔진이 패키지에 플러그인을 빌드하지 않아, Development 게임이 시작하자마자 꺼진다. Epic의 `BuildPlugin`은 결과물에서 이 줄을 지우므로, 그 결과물을 프로젝트 폴더에 넣어 시험할 때는 다시 적는다. 사용자에게는 에디터를 켤 때 알림과 Fix 버튼으로 알린다(`ReprologPackageCheck`). 엔진에 설치한 플러그인은 이 줄이 없어도 기본이 꺼짐이다(5.8 엔진에 설치해 확인).
 
 Event/Context를 일반 `BlueprintCallable` 함수로 만들지 않는다. `DevelopmentOnly`를 붙여도 Shipping에서 크래시한다(모듈이 없어 함수 참조가 null이고, 쿡과 빌드는 성공하므로 실행 전에는 드러나지 않는다). 커스텀 K2Node로 만들고, 쿡할 때 기본은 제거, 프로젝트 설정을 켜면 엔진 콘솔 명령 호출로 펼친다. 노드에 출력 데이터 핀을 두지 않는다.
@@ -117,4 +119,5 @@ Event/Context를 일반 `BlueprintCallable` 함수로 만들지 않는다. `Deve
 - (c) 엔진 소스: Epic 엔진 소스를 통째로 옮긴 파일, `Engine/Source` 경로, `Copyright Epic Games` 머리말이 없어야 한다.
 - (d) 커밋 작성자 이메일이 GitHub noreply 주소인지(`git log --format=%ae`). 개인 메일이면 멈춘다. 규칙이 생기기 전에 공개된 커밋 3개(`7e64f8c`, `629ff3c`, `cb1abe3`)만 예외다.
 - (e) 결과(명령, 걸린 것 없음 또는 걸린 것과 처리)를 push 보고·PR 설명에 적는다. 돌리지 못한 검사는 못 돌렸다고 적는다.
-- 로컬은 pre-push 훅(`scripts/prepush-check.ps1`, 클론마다 `-Install` 한 번)으로 두고 `--no-verify`는 쓰지 않는다. GitHub Actions `publish-gate`가 push·PR마다 (a)·(c)를 한 번 더 돌린다.
+- 로컬은 pre-push 훅(`scripts/prepush-check.ps1`, 클론마다 `-Install` 한 번)으로 두고 `--no-verify`는 쓰지 않는다. GitHub Actions `publish-gate`가 push·PR마다 (a)·(c)와 모듈 폴더 검사를 한 번 더 돌린다.
+- (f) 모듈 폴더: 모든 코드 모듈에 `Public/`·`Private/`가 있고 파일이 들어 있어야 한다(Fab 기술 심사).

@@ -28,3 +28,14 @@ jobs:
           if git grep -nIE "workers\.dev|project-docs/|/mnt/project-files|C:\\\\Users\\\\" -- . ':!.github' ':!CLAUDE.md'; then bad=1; fi
           if [ -n "$(git ls-files '*.env' '.env*' '*.dev.vars')" ]; then echo "env file tracked"; bad=1; fi
           exit $bad
+      - name: Each plugin module has Public/ and Private/ with files (Fab technical review)
+        run: |
+          set -e
+          bad=0
+          for cs in $(git ls-files 'ReprologHost/Plugins/*/Source/*/*.Build.cs'); do
+            dir=$(dirname "$cs")
+            for sub in Public Private; do
+              if [ -z "$(git ls-files "$dir/$sub/")" ]; then echo "$dir: $sub/ missing or empty"; bad=1; fi
+            done
+          done
+          exit $bad

@@ -9,7 +9,7 @@
 
 /** Editor Preferences > Plugins > Reprolog. Saved for this user only, not with the project. */
 UCLASS(Config = EditorPerProjectUserSettings, meta = (DisplayName = "Reprolog"))
-class UReprologEditorSettings : public UDeveloperSettings
+class REPROLOGEDITOR_API UReprologEditorSettings : public UDeveloperSettings
 {
 	GENERATED_BODY()
 

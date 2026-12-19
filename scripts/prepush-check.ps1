@@ -70,6 +70,17 @@ Write-Result 'env files' @($names | Where-Object { $_ -match '(^|/)\.env[^/]*$|\
 # (c) engine source
 Find-Text 'engine source' 'Copyright Epic Games|Engine[\\/]Source' $rules
 
+# (f) Fab technical review: every code module needs Public/ and Private/ directly in its folder, each with files.
+# Git does not track empty folders, so an empty Public/ is missing from the repository and the zip.
+$sources = if ($Path) { @(Join-Path $root 'Source') } else { @(Get-ChildItem (Join-Path $root 'ReprologHost/Plugins') -Directory | ForEach-Object { Join-Path $_.FullName 'Source' }) }
+$modules = @($sources | Where-Object { Test-Path $_ } | ForEach-Object { Get-ChildItem $_ -Directory } | Where-Object { Get-ChildItem $_.FullName -Filter *.Build.cs -File })
+$missing = @($modules | ForEach-Object {
+		$m = $_
+		'Public', 'Private' | Where-Object { -not (Get-ChildItem (Join-Path $m.FullName $_) -Recurse -File -ErrorAction SilentlyContinue) } | ForEach-Object { "$($m.Name): $_/ missing or empty" }
+	})
+if (-not $modules) { $missing = @('no code modules found') }
+Write-Result 'module folders' $missing
+
 # (d) commit emails
 if (-not $Path) {
 	# Published before the rule existed; kept as they are.
