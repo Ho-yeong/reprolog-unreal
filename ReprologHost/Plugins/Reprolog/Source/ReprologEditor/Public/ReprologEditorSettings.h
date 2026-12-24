@@ -25,6 +25,13 @@ public:
 	UPROPERTY(Config, EditAnywhere, Category = "Input")
 	bool bRecordKeyNames = false;
 
+	/**
+	 * Play from Here also puts the bookmark's player values back, such as Health, and calls ReprologRestore in your game.
+	 * Only in the game that has authority: a single player game or the server. Text values are never stored, so they are not restored.
+	 */
+	UPROPERTY(Config, EditAnywhere, Category = "Bookmarks")
+	bool bRestoreValues = false;
+
 	/** For the notices that show while key names are recorded. Saves the setting. */
 	static void TurnOffKeyNames();
 };

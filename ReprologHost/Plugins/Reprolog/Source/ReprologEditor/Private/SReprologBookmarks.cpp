@@ -21,6 +21,7 @@
 #include "Styling/AppStyle.h"
 #include "Widgets/Images/SImage.h"
 #include "Widgets/Input/SButton.h"
+#include "Widgets/Input/SCheckBox.h"
 #include "Widgets/Input/SMultiLineEditableTextBox.h"
 #include "Widgets/Input/SSearchBox.h"
 #include "Widgets/Layout/SBorder.h"
@@ -301,6 +302,21 @@ TSharedRef<SWidget> SReprologBookmarks::MakeDetails()
 			+ SWrapBox::Slot()
 			[
 				SNew(SButton).Text(LOCTEXT("PlayHere", "Play from Here")).ToolTipText(this, &SReprologBookmarks::GetPlayToolTip).IsEnabled(this, &SReprologBookmarks::CanGo).OnClicked(this, &SReprologBookmarks::OnPlay)
+			]
+			+ SWrapBox::Slot().VAlign(VAlign_Center).Padding(4.0f, 0.0f)
+			[
+				SNew(SCheckBox)
+				.ToolTipText(LOCTEXT("RestoreTip", "Play from Here also puts the bookmark's player values back, such as Health, and calls ReprologRestore in your game. Only in a single player game or on the server."))
+				.IsChecked_Lambda([] { return GetDefault<UReprologEditorSettings>()->bRestoreValues ? ECheckBoxState::Checked : ECheckBoxState::Unchecked; })
+				.OnCheckStateChanged_Lambda([](ECheckBoxState State)
+				{
+					UReprologEditorSettings* Settings = GetMutableDefault<UReprologEditorSettings>();
+					Settings->bRestoreValues = State == ECheckBoxState::Checked;
+					Settings->SaveConfig();
+				})
+				[
+					SNew(STextBlock).Text(LOCTEXT("Restore", "Restore values"))
+				]
 			]
 			+ SWrapBox::Slot().VAlign(VAlign_Center)
 			[
@@ -608,7 +624,9 @@ FText SReprologBookmarks::GetGoToolTip() const
 FText SReprologBookmarks::GetPlayToolTip() const
 {
 	const FText Problem = Selected ? ReprologBookmarkActions::GetProblem(*Selected) : FText::GetEmpty();
-	return Problem.IsEmpty() ? LOCTEXT("PlayTip", "Opens the map and starts Play In Editor where the pawn was. Only the position and the view are restored, not the rest of the game.") : Problem;
+	return Problem.IsEmpty() ? (GetDefault<UReprologEditorSettings>()->bRestoreValues
+		? LOCTEXT("PlayRestoreTip", "Opens the map and starts Play In Editor where the pawn was, then puts the player values back and calls ReprologRestore in your game.")
+		: LOCTEXT("PlayTip", "Opens the map and starts Play In Editor where the pawn was. Only the position and the view are restored. Turn on Restore values to put the player values back.")) : Problem;
 }
 
 FReply SReprologBookmarks::OnPlay()

@@ -90,7 +90,7 @@ Event/Context를 일반 `BlueprintCallable` 함수로 만들지 않는다. `Deve
 - 플레이어 값: 설정에 이름(`Health` 등)을 적으면 폰, 컨트롤러, PlayerState, 그 컴포넌트, GAS 속성에서 찾아 바뀔 때 남긴다. 숫자, bool, enum만. 글자 변수는 읽지 않는다. 일반 변수는 초당 10번 읽고, GAS 속성은 변경 알림에 직접 연결한다.
 - GAS는 모듈 의존 없이 블루프린트용 비동기 동작을 이름으로 찾아 연결한다(GameplayAbilities는 기본이 꺼진 플러그인이라 의존하면 모든 프로젝트에서 켜진다). Gameplay Effect 기록은 선택, 기본 끔.
 - 사용자 안내는 `docs/logging-game-events.md`. 자동으로 못 잡는 경우는 "안 된다"로 끝내지 않고 게임 구조별 방법을 적는다. 기능을 바꾸면 함께 고친다.
-- 그 자리에서 PIE 시작: 북마크 창의 Play from Here(북마크의 맵을 열고 시작). BugItGo 줄 붙여넣기는 쓸모가 작아 뺐고, Copy BugItGo만 둔다. 엔진의 시작 위치 지정으로 시작한 뒤, 폰이 생기면 위치와 시점을 한 번 맞춘다(60초까지 기다림). 게임 상태는 되돌리지 않는다.
+- 그 자리에서 PIE 시작: 북마크 창의 Play from Here(북마크의 맵을 열고 시작). BugItGo 줄 붙여넣기는 쓸모가 작아 뺐고, Copy BugItGo만 둔다. 엔진의 시작 위치 지정으로 시작한 뒤, 폰이 생기면 위치와 시점을 한 번 맞춘다(60초까지 기다림). "Restore values"(개인 에디터 설정, 기본 끔)를 켜면 권한 있는 월드(혼자 하기·서버)의 첫 플레이어 폰에 북마크 `values`를 다시 넣는다. 일반 변수는 이름으로 직접, GAS 속성은 이름으로 만든 Instant Override Gameplay Effect로(의존 없음), `Max`로 시작하는 값 먼저. 클라이언트 월드에는 넣지 않는다. 그 뒤 게임의 `ReprologRestore` 함수(폰, 컨트롤러, PlayerState, GameMode, GameState, GameInstance)를 이름과 형식이 맞는 입력 `Values`·`Contexts`(Map String→String 또는 String)·`BookmarkId`만 채워 부른다. 게임 블루프린트에 Reprolog 형식이 들어가지 않게 이 방식으로 한다. 2초 뒤 다시 읽어 게임이 바꾼 값을 알린다. 퀘스트·적 같은 나머지는 게임이 이 신호로 복원한다.
 
 ## 성능
 

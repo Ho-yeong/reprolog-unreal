@@ -3,6 +3,7 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "ReprologRestore.h"
 
 struct FReprologBookmark;
 
@@ -19,8 +20,12 @@ namespace ReprologPlayFrom
 
 		/** Which way the pawn faces, when known. */
 		TOptional<FRotator> Pawn;
+
+		/** Values to put back once the game runs. */
+		TOptional<ReprologRestore::FState> Restore;
 	};
 
+	/** With the bookmark's values when Restore Values is on in the editor preferences. */
 	FPlace GetPlace(const FReprologBookmark& Bookmark);
 
 	/** Starts Play In Editor in the open map. Puts the player's pawn at the place as soon as it exists. False when already playing. */

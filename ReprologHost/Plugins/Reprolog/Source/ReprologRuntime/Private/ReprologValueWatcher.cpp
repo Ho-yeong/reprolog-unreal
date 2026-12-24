@@ -14,6 +14,7 @@
 #include "ReprologProfile.h"
 #include "ReprologScriptListener.h"
 #include "ReprologSettings.h"
+#include "ReprologValues.h"
 #include "ReprologWorldFields.h"
 #include "ReprologWriter.h"
 #include "UObject/Class.h"
@@ -23,6 +24,13 @@
 
 namespace
 {
+	using ReprologValues::DecimalToText;
+
+	FString ReadValue(const FProperty& Property, const void* Container)
+	{
+		return ReprologValues::Read(Property, Container);
+	}
+
 	constexpr float PollSeconds = 0.1f;
 	constexpr int32 TicksPerRescan = 10;
 
@@ -33,40 +41,6 @@ namespace
 	const TCHAR* const AbilitySystemClass = TEXT("/Script/GameplayAbilities.AbilitySystemComponent");
 	const TCHAR* const AttributeSetClass = TEXT("/Script/GameplayAbilities.AttributeSet");
 	const TCHAR* const AbilityLibraryClass = TEXT("/Script/GameplayAbilities.AbilitySystemBlueprintLibrary");
-
-	FString DecimalToText(double Value)
-	{
-		return FMath::IsFinite(Value) ? FString::Printf(TEXT("%.2f"), Value) : FString(TEXT("not a number"));
-	}
-
-	// Numbers, bools, enums and gameplay attributes. Empty for every other type, so text is never read.
-	FString ReadValue(const FProperty& Property, const void* Container)
-	{
-		const void* Address = Property.ContainerPtrToValuePtr<void>(Container);
-		if (const FBoolProperty* Bool = CastField<FBoolProperty>(&Property))
-		{
-			return Bool->GetPropertyValue(Address) ? TEXT("true") : TEXT("false");
-		}
-		if (const FEnumProperty* Enum = CastField<FEnumProperty>(&Property))
-		{
-			return Enum->GetEnum()->GetNameStringByValue(Enum->GetUnderlyingProperty()->GetSignedIntPropertyValue(Address));
-		}
-		if (const FNumericProperty* Number = CastField<FNumericProperty>(&Property))
-		{
-			if (const UEnum* ByteEnum = Number->GetIntPropertyEnum())
-			{
-				return ByteEnum->GetNameStringByValue(Number->GetSignedIntPropertyValue(Address));
-			}
-			return Number->IsFloatingPoint() ? DecimalToText(Number->GetFloatingPointPropertyValue(Address)) : Number->GetNumericPropertyValueToString(Address);
-		}
-		if (const FStructProperty* Struct = CastField<FStructProperty>(&Property))
-		{
-			// FGameplayAttributeData and structs derived from it.
-			const FFloatProperty* Current = FindFProperty<FFloatProperty>(Struct->Struct, TEXT("CurrentValue"));
-			return Current ? DecimalToText(Current->GetPropertyValue_InContainer(Address)) : FString();
-		}
-		return FString();
-	}
 
 	FString DescribeOwner(const APawn& Pawn, const UObject& Owner)
 	{
@@ -520,4 +494,37 @@ void UReprologValueWatcher::Write(const FWatchedValue& Value, const FString& Old
 			Json.WriteValue(TEXT("frame"), static_cast<int64>(GFrameCounter));
 		});
 	}
+}
+
+FString ReprologValues::DecimalToText(double Value)
+{
+	return FMath::IsFinite(Value) ? FString::Printf(TEXT("%.2f"), Value) : FString(TEXT("not a number"));
+}
+
+FString ReprologValues::Read(const FProperty& Property, const void* Container)
+{
+	const void* Address = Property.ContainerPtrToValuePtr<void>(Container);
+	if (const FBoolProperty* Bool = CastField<FBoolProperty>(&Property))
+	{
+		return Bool->GetPropertyValue(Address) ? TEXT("true") : TEXT("false");
+	}
+	if (const FEnumProperty* Enum = CastField<FEnumProperty>(&Property))
+	{
+		return Enum->GetEnum()->GetNameStringByValue(Enum->GetUnderlyingProperty()->GetSignedIntPropertyValue(Address));
+	}
+	if (const FNumericProperty* Number = CastField<FNumericProperty>(&Property))
+	{
+		if (const UEnum* ByteEnum = Number->GetIntPropertyEnum())
+		{
+			return ByteEnum->GetNameStringByValue(Number->GetSignedIntPropertyValue(Address));
+		}
+		return Number->IsFloatingPoint() ? DecimalToText(Number->GetFloatingPointPropertyValue(Address)) : Number->GetNumericPropertyValueToString(Address);
+	}
+	if (const FStructProperty* Struct = CastField<FStructProperty>(&Property))
+	{
+		// FGameplayAttributeData and structs derived from it.
+		const FFloatProperty* Current = FindFProperty<FFloatProperty>(Struct->Struct, TEXT("CurrentValue"));
+		return Current ? DecimalToText(Current->GetPropertyValue_InContainer(Address)) : FString();
+	}
+	return FString();
 }
