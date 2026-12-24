@@ -23,6 +23,8 @@ Reprolog also writes game events to the Output Log:
 
 ## Install
 
+Get Reprolog from [Fab](https://www.fab.com/listings/f6a95daa-8d5d-41a4-b34f-2522f7e03331), or build it from this repository.
+
 1. Put the `Reprolog` folder in your project's `Plugins` folder, or install it to the engine.
 2. Open **Edit > Plugins**, turn on **Reprolog** and restart the editor. It is off until you turn it on.
 
@@ -32,7 +34,7 @@ If a packaged Development game stops at the start with "module 'ReprologRuntime'
 
 ## Status
 
-Version 1.0.0 is submitted to Fab and waiting for review. There is no release yet.
+Version 1.0.0 is released on [Fab](https://www.fab.com/listings/f6a95daa-8d5d-41a4-b34f-2522f7e03331). The source of each release is tagged, for example [`v1.0.0`](https://github.com/Ho-yeong/reprolog-unreal/tree/v1.0.0).
 
 ## Guides
 
@@ -44,7 +46,7 @@ Version 1.0.0 is submitted to Fab and waiting for review. There is no release ye
 
 Target: Unreal Engine 5.5–5.9, Win64.
 
-The first release is the last one for Unreal Engine 5.5 and 5.6. Later versions need 5.7 or newer. The source for 5.5 and 5.6 stays available under the tag [`ue5.5-5.6`](https://github.com/Ho-yeong/reprolog-unreal/tree/ue5.5-5.6), without further updates.
+Version 1.0.0 is the last one for Unreal Engine 5.5 and 5.6. Later versions need 5.7 or newer. The source for 5.5 and 5.6 stays available under the tag [`v1.0.0`](https://github.com/Ho-yeong/reprolog-unreal/tree/v1.0.0), without further updates.
 
 ## Repository layout
 
