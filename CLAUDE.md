@@ -1,7 +1,7 @@
 # Reprolog for Unreal: 작업 규칙
 
 Reprolog(게임 QA 버그 리포트 데스크톱 앱, STUDIO3F)의 언리얼 엔진 플러그인.
-호스트 프로젝트는 `ReprologHost/`(UE 5.5 C++), 플러그인은 `ReprologHost/Plugins/Reprolog/`.
+호스트 프로젝트는 `ReprologHost/`(UE 5.7 C++), 플러그인은 `ReprologHost/Plugins/Reprolog/`.
 
 **공개 레포다.** 비밀값, 개인 경로, 내부 문서 원문을 커밋하지 않는다. 아래 "공개 전 검사"는 어기면 안 되는 규칙이다.
 
@@ -29,10 +29,10 @@ Event/Context를 일반 `BlueprintCallable` 함수로 만들지 않는다. `Deve
 
 ## 버전
 
-- UE 5.5 기준으로 개발. 5.5, 5.6, 5.7, 5.8, 5.9 지원, Win64.
-- 5.5와 5.6은 첫 출시까지만 지원한다. 그때까지는 5.5에서 빌드되게 둔다.
+- UE 5.7 기준으로 개발. 5.7, 5.8, 5.9 지원, Win64.
+- 5.5와 5.6은 1.0.0(태그 `v1.0.0`)까지 지원했다. 그 뒤로는 고치지 않는다.
 - 올린 태그는 옮기지 않는다.
-- 5.5에 없는 API는 쓰지 않거나 `ENGINE_MINOR_VERSION`으로 분기한다.
+- 5.7에 없는 API는 쓰지 않거나 `ENGINE_MINOR_VERSION`으로 분기한다.
 
 ## 배포
 

@@ -44,13 +44,13 @@ Version 1.0.0 is released on [Fab](https://www.fab.com/listings/f6a95daa-8d5d-41
 
 ## Supported versions
 
-Target: Unreal Engine 5.5–5.9, Win64.
+Target: Unreal Engine 5.7–5.9, Win64.
 
-Version 1.0.0 is the last one for Unreal Engine 5.5 and 5.6. Later versions need 5.7 or newer. The source for 5.5 and 5.6 stays available under the tag [`v1.0.0`](https://github.com/Ho-yeong/reprolog-unreal/tree/v1.0.0), without further updates.
+Version 1.0.0 also supports Unreal Engine 5.5 and 5.6 and is the last one for them. The source for 5.5 and 5.6 stays available under the tag [`v1.0.0`](https://github.com/Ho-yeong/reprolog-unreal/tree/v1.0.0), without further updates.
 
 ## Repository layout
 
-- `ReprologHost/` — UE 5.5 C++ project used to develop and test the plugin
+- `ReprologHost/` — UE 5.7 C++ project used to develop and test the plugin
 - `ReprologHost/Plugins/Reprolog/` — the plugin
 
 ## License

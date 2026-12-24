@@ -1,15 +1,15 @@
 # Copyright 2026 STUDIO3F. Licensed under the Apache License, Version 2.0.
 #
 # Builds one source zip per engine version from a single plugin source tree.
-#   pwsh scripts/package.ps1                          # zips for 5.5 to 5.9
-#   pwsh scripts/package.ps1 -Versions 5.5,5.7 -Build # also runs RunUAT BuildPlugin on each unpacked zip
+#   pwsh scripts/package.ps1                          # zips for 5.7 to 5.9
+#   pwsh scripts/package.ps1 -Versions 5.7,5.9 -Build # also runs RunUAT BuildPlugin on each unpacked zip
 #   pwsh scripts/package.ps1 -FabId <id>              # writes FabURL; the id is at the end of the listing's Publisher Portal URL
 #
 # The repository .uplugin never lists ReprologMCP. It is added here for 5.8 and later only,
 # and only when Source/ReprologMCP exists.
 [CmdletBinding()]
 param(
-	[string[]]$Versions = @('5.5', '5.6', '5.7', '5.8', '5.9'),
+	[string[]]$Versions = @('5.7', '5.8', '5.9'),
 	[string]$PluginDir = (Join-Path $PSScriptRoot '../ReprologHost/Plugins/Reprolog'),
 	[string]$OutDir = (Join-Path $PSScriptRoot '../dist'),
 	[string]$McpModule = 'ReprologMCP',
@@ -28,13 +28,13 @@ $name = $descriptor[0].BaseName
 # Only these folders ship. Binaries, Intermediate, LICENSE and NOTICE are left out by not being listed.
 $shipFolders = 'Source', 'Config', 'Content', 'Resources', 'Shaders'
 $failed = @()
-# 'pwsh -File' passes 5.5,5.6 as one string.
+# 'pwsh -File' passes 5.7,5.8 as one string.
 $Versions = @($Versions -split ',' | ForEach-Object Trim | Where-Object { $_ })
 
 if (-not $FabId) { Write-Warning 'No -FabId: the zips have no FabURL, which Fab requires. Fine for testing and for creating the draft listing.' }
 
 foreach ($v in $Versions) {
-	if ($v -notmatch '^5\.\d+$') { throw "Bad version '$v'. Use the form 5.5." }
+	if ($v -notmatch '^5\.\d+$') { throw "Bad version '$v'. Use the form 5.7." }
 	$withMcp = [version]$v -ge [version]'5.8' -and (Test-Path (Join-Path $PluginDir "Source/$McpModule"))
 
 	$work = Join-Path $OutDir "stage/$v"
