@@ -220,6 +220,7 @@ bool UReprologValueWatcher::Tick(float DeltaSeconds)
 			FReprologWriter::Get()->AddEvent(EReprologEventKind::Engine, [&Value, Owner](FReprologJsonWriter& Json)
 			{
 				Json.WriteValue(TEXT("type"), TEXT("value_current"));
+				ReprologWorld::WriteFields(Json, *Value.Pawn->GetWorld());
 				Json.WriteValue(TEXT("name"), Value.Name.ToString());
 				Json.WriteValue(TEXT("value"), Value.Last);
 				Json.WriteValue(TEXT("owner"), DescribeOwner(*Value.Pawn, *Owner));
@@ -480,6 +481,10 @@ void UReprologValueWatcher::Write(const FWatchedValue& Value, const FString& Old
 		Writer->AddEvent(EReprologEventKind::Engine, [&](FReprologJsonWriter& Json)
 		{
 			Json.WriteValue(TEXT("type"), TEXT("value"));
+			if (const APawn* Pawn = Value.Pawn.Get(); Pawn && Pawn->GetWorld())
+			{
+				ReprologWorld::WriteFields(Json, *Pawn->GetWorld());
+			}
 			Json.WriteValue(TEXT("name"), Value.Name.ToString());
 			Json.WriteValue(TEXT("value"), Value.Last);
 			if (!Old.IsEmpty())

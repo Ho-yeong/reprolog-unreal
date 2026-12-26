@@ -11,6 +11,8 @@
 #include "Misc/AutomationTest.h"
 #include "Misc/FileHelper.h"
 #include "Misc/Paths.h"
+#include "ReprologEditorSettings.h"
+#include "ReprologSettings.h"
 #include "ReprologWriter.h"
 #include "Serialization/JsonSerializer.h"
 #include "Tests/AutomationCommon.h"
@@ -88,6 +90,25 @@ bool FReprologWorldEventsTest::RunTest(const FString& Parameters)
 		{
 			TestTrue(TEXT("pie during PIE"), Session->GetBoolField(TEXT("pie")));
 			TestTrue(TEXT("cvars"), Session->GetObjectField(TEXT("cvars"))->HasField(TEXT("sg.ShadowQuality")));
+			TestEqual(TEXT("engine_family"), Session->GetStringField(TEXT("engine_family")), FString(TEXT("unreal")));
+			const TSharedPtr<FJsonObject>* Space = nullptr;
+			if (TestTrue(TEXT("space"), Session->TryGetObjectField(TEXT("space"), Space)))
+			{
+				TestEqual(TEXT("space unit"), (*Space)->GetStringField(TEXT("unit")), FString(TEXT("cm")));
+				TestEqual(TEXT("space up"), (*Space)->GetStringField(TEXT("up")), FString(TEXT("z")));
+				TestEqual(TEXT("space handed"), (*Space)->GetStringField(TEXT("handed")), FString(TEXT("left")));
+			}
+			TestTrue(TEXT("editor"), Session->GetBoolField(TEXT("editor")));
+			const TSharedPtr<FJsonObject>* SessionSettings = nullptr;
+			if (TestTrue(TEXT("settings"), Session->TryGetObjectField(TEXT("settings"), SessionSettings)))
+			{
+				const UReprologSettings& Settings = *GetDefault<UReprologSettings>();
+				TestEqual(TEXT("settings input_actions"), static_cast<int32>((*SessionSettings)->GetNumberField(TEXT("input_actions"))), Settings.RecordedInputActions.Num());
+				TestEqual(TEXT("settings watched_values"), static_cast<int32>((*SessionSettings)->GetNumberField(TEXT("watched_values"))), Settings.WatchedPlayerValues.Num());
+				TestEqual(TEXT("settings gameplay_effects"), (*SessionSettings)->GetBoolField(TEXT("gameplay_effects")), Settings.bLogGameplayEffects);
+				TestEqual(TEXT("settings hitch_ms"), (*SessionSettings)->GetNumberField(TEXT("hitch_ms")), static_cast<double>(Settings.HitchThresholdMs));
+				TestEqual(TEXT("settings key_names"), (*SessionSettings)->GetBoolField(TEXT("key_names")), GetDefault<UReprologEditorSettings>()->bRecordKeyNames);
+			}
 		}
 		if (State->Streaming.IsValid())
 		{

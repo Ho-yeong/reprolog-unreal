@@ -2,6 +2,7 @@
 
 #include "ReprologWriter.h"
 
+#include "Containers/StringConv.h"
 #include "Dom/JsonObject.h"
 #include "HAL/FileManager.h"
 #include "HAL/PlatformProcess.h"
@@ -207,6 +208,82 @@ bool FReprologWriterCrashTest::RunTest(const FString& Parameters)
 			}
 		}
 		TestEqual(TEXT("Lines parse and are in order"), Matching, EventCount);
+	}
+
+	Files.DeleteDirectory(*Directory, false, true);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FReprologWriterLineLimitTest, "Reprolog.WriterLineLimit", EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FReprologWriterLineLimitTest::RunTest(const FString& Parameters)
+{
+	const FString Directory = FPaths::ConvertRelativePathToFull(FPaths::ProjectIntermediateDir() / TEXT("ReprologWriterLineLimitTest"));
+	IFileManager& Files = IFileManager::Get();
+	Files.DeleteDirectory(*Directory, false, true);
+	Files.MakeDirectory(*Directory, true);
+	WriteListening(Directory, 0.0);
+
+	// Two bytes each in UTF-8.
+	const FString LongText = FString::ChrN(3000, TEXT('\x00E9'));
+	// Four bytes for each pair. The pair at the cut is kept whole or dropped.
+	FString Pairs = TEXT("a");
+	for (int32 Index = 0; Index < 2000; ++Index)
+	{
+		Pairs.AppendChar(TEXT('\xD83D'));
+		Pairs.AppendChar(TEXT('\xDE00'));
+	}
+
+	{
+		FReprologWriterConfig Config;
+		Config.Directory = Directory;
+		Config.ListeningPollSeconds = 0.05;
+		Config.FlushIntervalMs = 20;
+		FReprologWriter Writer(Config, TEXT("{}"));
+		TestTrue(TEXT("Listening starts"), WaitForListening(Writer, true));
+
+		Writer.AddEvent(EReprologEventKind::Engine, [&](FReprologJsonWriter& Json) { FReprologWriter::WriteText(Json, TEXT("value"), LongText); });
+		Writer.AddEvent(EReprologEventKind::Engine, [&](FReprologJsonWriter& Json)
+		{
+			FReprologWriter::WriteText(Json, TEXT("name"), Pairs);
+			FReprologWriter::WriteText(Json, TEXT("value"), Pairs);
+		});
+		Writer.AddEvent(EReprologEventKind::Engine, [](FReprologJsonWriter& Json) { FReprologWriter::WriteText(Json, TEXT("value"), TEXT("short")); });
+		// Text not written with WriteText is not cut.
+		AddExpectedMessagePlain(TEXT("is too long and was not written"), ELogVerbosity::Warning, EAutomationExpectedErrorFlags::Contains, 1);
+		Writer.AddEvent(EReprologEventKind::Engine, [](FReprologJsonWriter& Json) { Json.WriteValue(TEXT("value"), FString::ChrN(5000, TEXT('x'))); });
+	}
+
+	const TArray<FString> Segments = FindFiles(Directory, *FString::Printf(TEXT("seg-%u-*.jsonl"), FPlatformProcess::GetCurrentProcessId()));
+	if (TestEqual(TEXT("One segment"), Segments.Num(), 1))
+	{
+		TArray<FString> Lines;
+		FFileHelper::LoadFileToStringArray(Lines, *(Directory / Segments[0]));
+		Lines.Remove(FString());
+		if (TestEqual(TEXT("Lines"), Lines.Num(), 3))
+		{
+			TArray<TSharedPtr<FJsonObject>> Objects;
+			for (const FString& Line : Lines)
+			{
+				// With the line end.
+				TestTrue(TEXT("Line fits in 4 KiB"), FTCHARToUTF8(*Line, Line.Len()).Length() + 1 <= 4096);
+				TSharedPtr<FJsonObject> Object;
+				TestTrue(TEXT("Line parses"), FJsonSerializer::Deserialize(TJsonReaderFactory<>::Create(Line), Object) && Object.IsValid());
+				Objects.Add(Object.IsValid() ? Object : MakeShared<FJsonObject>());
+			}
+
+			const FString Cut = Objects[0]->GetStringField(TEXT("value"));
+			TestTrue(TEXT("Long text is cut"), Cut.Len() > 0 && Cut.Len() < LongText.Len() && LongText.StartsWith(Cut));
+			TestTrue(TEXT("Cut line is marked"), Objects[0]->HasTypedField<EJson::Boolean>(TEXT("truncated")) && Objects[0]->GetBoolField(TEXT("truncated")));
+
+			const FString CutPairs = Objects[1]->GetStringField(TEXT("value"));
+			TestTrue(TEXT("Pairs are cut"), CutPairs.Len() > 1 && Pairs.StartsWith(CutPairs));
+			TestTrue(TEXT("No half pair at the end"), (CutPairs[CutPairs.Len() - 1] & 0xFC00) == 0xDC00);
+			TestEqual(TEXT("Both fields are cut alike"), Objects[1]->GetStringField(TEXT("name")), CutPairs);
+
+			TestEqual(TEXT("Short text stays"), Objects[2]->GetStringField(TEXT("value")), FString(TEXT("short")));
+			TestFalse(TEXT("Short line is not marked"), Objects[2]->HasField(TEXT("truncated")));
+		}
 	}
 
 	Files.DeleteDirectory(*Directory, false, true);

@@ -6,6 +6,7 @@
 #include "Editor.h"
 #include "GameFramework/Pawn.h"
 #include "GameFramework/PlayerController.h"
+#include "GameFramework/WorldSettings.h"
 #include "HAL/FileManager.h"
 #include "HAL/PlatformProcess.h"
 #include "HAL/PlatformTime.h"
@@ -61,7 +62,17 @@ bool FReprologSamplerTest::RunTest(const FString& Parameters)
 		return true;
 	}));
 	ADD_LATENT_AUTOMATION_COMMAND(FWaitLatentCommand(3.0f));
-	ADD_LATENT_AUTOMATION_COMMAND(FFunctionLatentCommand([State] { State->StallFrame = GFrameCounter; FPlatformProcess::Sleep(0.3f); return true; }));
+	// Samples so far ran at normal speed. The ones after the stall run at half speed.
+	ADD_LATENT_AUTOMATION_COMMAND(FFunctionLatentCommand([State]
+	{
+		if (GEditor->PlayWorld)
+		{
+			GEditor->PlayWorld->GetWorldSettings()->SetTimeDilation(0.5f);
+		}
+		State->StallFrame = GFrameCounter;
+		FPlatformProcess::Sleep(0.3f);
+		return true;
+	}));
 	ADD_LATENT_AUTOMATION_COMMAND(FWaitLatentCommand(0.5f));
 	ADD_LATENT_AUTOMATION_COMMAND(FEndPlayMapCommand());
 	ADD_LATENT_AUTOMATION_COMMAND(FWaitLatentCommand(0.5f));
@@ -78,6 +89,7 @@ bool FReprologSamplerTest::RunTest(const FString& Parameters)
 		TArray<double> Intervals;
 		double LastTime = 0.0;
 		double LastGameTime = -1.0;
+		TSharedPtr<FJsonObject> First;
 		TSharedPtr<FJsonObject> Last;
 		for (const FString& Line : Lines)
 		{
@@ -97,6 +109,10 @@ bool FReprologSamplerTest::RunTest(const FString& Parameters)
 				LastTime = Time;
 				TestTrue(TEXT("Game time increases"), Object->GetNumberField(TEXT("game_time")) > LastGameTime);
 				LastGameTime = Object->GetNumberField(TEXT("game_time"));
+				if (!First.IsValid())
+				{
+					First = Object;
+				}
 				Last = Object;
 			}
 			else if (Object->GetStringField(TEXT("type")) == TEXT("hitch"))
@@ -128,6 +144,8 @@ bool FReprologSamplerTest::RunTest(const FString& Parameters)
 				TestEqual(TEXT("Y"), (*Position)[1]->AsNumber(), -600.25);
 				TestEqual(TEXT("Z"), (*Position)[2]->AsNumber(), 5000.0);
 			}
+			TestFalse(TEXT("No dilation at normal speed"), First->HasField(TEXT("dilation")));
+			TestEqual(TEXT("dilation"), Last->GetNumberField(TEXT("dilation")), 0.5);
 			TestTrue(TEXT("Camera position"), Last->HasField(TEXT("cam_pos")));
 		}
 		IFileManager::Get().DeleteDirectory(*State->Directory, false, true);

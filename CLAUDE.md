@@ -58,22 +58,22 @@ Event/Context를 일반 `BlueprintCallable` 함수로 만들지 않는다. `Deve
 위치: `<Saved>/Reprolog/` (Saved = Logs 폴더의 부모).
 
 - `listening.json` (`app_pid`, `updated_qpc`): Reprolog 앱이 5초마다 갱신한다. 플러그인은 이 파일이 15초 안에 갱신됐을 때만 session·seg 파일을 쓴다.
-- `session-<pid>.json`: `format_v` 1, `plugin{name,version}`, `engine`, `project{name,id}`, `pid`, `qpc_freq`, `build`, `pie`, `features`, `cvars`. 임시 파일에 쓴 뒤 이름을 바꿔 교체한다.
-- `seg-<pid>-<n>.jsonl`: 한 줄에 한 이벤트, 5초마다 새 파일, 180초보다 오래된 것은 지운다.
+- `session-<pid>.json`: `format_v` 1, `plugin{name,version}`, `engine`, `engine_family`(`unreal`), `space`(`{"unit":"cm","up":"z","handed":"left"}`), `project{name,id}`, `pid`, `qpc_freq`, `build`, `pie`, `editor`, `settings`, `features`, `cvars`. 임시 파일에 쓴 뒤 이름을 바꿔 교체한다.
+- `seg-<pid>-<n>.jsonl`: 한 줄에 한 이벤트, 5초마다 새 파일, 180초보다 오래된 것은 지운다. 한 줄은 줄바꿈까지 4 KiB(UTF-8) 이하다(앱이 넘는 줄을 버린다). 게임이 정한 글자(Event 이름·값, Context 키·값)가 길면 잘라 쓰고 `truncated: true`를 붙인다. 그래도 넘는 줄은 쓰지 않고 `seq`도 쓰지 않는다.
 - 줄 공통 필드: `q`(QPC 틱), `seq`, `kind`(`input` | `engine` | `sample`).
 - `engine` 줄은 `type`으로 나눈다. 맵 이름은 PIE 접두사를 뺀 패키지 경로, PIE에서는 `pie_instance`가 붙는다.
   - `map_start`, `map_end`, `map_current`: `map`, `net_mode`, `streamed_levels`(개수). `map_current`는 앱이 나타났을 때 이미 열려 있던 맵이다.
   - `level_added`, `level_removed`, `level_current`: `map`, `level`. `level_removed` 없이 `map_end`가 올 수 있으므로, `map_end`면 그 맵의 레벨은 모두 닫힌 것으로 읽는다.
   - `hitch`: 프레임 시간이 설정값(기본 100ms) 이상일 때. `map`, `frame`, `game_time`, `foreground`, `ms`.
   - `event`: Reprolog Event 노드. `name`, `value`(문자열), `frame`. `context`: Reprolog Context 노드의 값이 바뀔 때. `key`, `value`, `frame`. `context_current`는 앱이 나타났을 때 이미 있던 값이다. 값은 PIE가 끝나면 지운다.
-  - `value`: 설정에 적은 플레이어 값이 바뀔 때. `name`, `value`, `old`(처음이면 없음), `owner`(폰 이름 또는 `폰.개체`), `frame`. 값은 모두 문자열이다. 1초에 10번 넘게 잘게 바뀌는 GAS 속성은 1초에 한 줄로 묶고 `changes`(바뀐 횟수)를 붙인다. 큰 변화는 묶지 않고, 묶은 결과가 처음 값과 같으면 쓰지 않는다. `value_current`는 앱이 나타났을 때의 값이다.
+  - `value`: 설정에 적은 플레이어 값이 바뀔 때. `map`(PIE면 `pie_instance`), `name`, `value`, `old`(처음이면 없음), `owner`(폰 이름 또는 `폰.개체`), `frame`. 값은 모두 문자열이다. 1초에 10번 넘게 잘게 바뀌는 GAS 속성은 1초에 한 줄로 묶고 `changes`(바뀐 횟수)를 붙인다. 큰 변화는 묶지 않고, 묶은 결과가 처음 값과 같으면 쓰지 않는다. `value_current`는 앱이 나타났을 때의 값이다.
   - `bookmark`: 북마크를 저장했을 때. `id`, `map`, `frame`.
   - `gameplay_effect`: GAS 효과가 플레이어에게 적용될 때. `effect`(즉시형이면 `None`), `target`, `causer`, `instigator`, `frame`.
-- `sample` 줄은 게임 월드마다 초당 10번. `map`, `frame`, `game_time`(초), `foreground`, `paused`, `fps`(직전 샘플 이후 평균), `worst_ms`(그 사이 가장 긴 프레임), 이 컴퓨터의 첫 플레이어가 있으면 `pawn_pos`, `pawn_rot`, `cam_pos`, `cam_rot`([pitch, yaw, roll]), `cam_fov`. 위치 단위는 cm.
+- `sample` 줄은 게임 월드마다 초당 10번. `map`, `frame`, `game_time`(초), `foreground`, `paused`, `dilation`(게임 속도 배율, 1이 아닐 때만), `fps`(직전 샘플 이후 평균), `worst_ms`(그 사이 가장 긴 프레임), 이 컴퓨터의 첫 플레이어가 있으면 `pawn_pos`, `pawn_rot`, `cam_pos`, `cam_rot`([pitch, yaw, roll]), `cam_fov`. 위치 단위는 cm.
 - `input` 줄은 설정에 등록한 Input Action만. `action`(패키지 경로), `event`(`started`, `ongoing`, `triggered`, `canceled`, `completed`), `value`(동작 종류에 따라 bool, 숫자, 배열), `map`, `frame`, `player`(로컬 플레이어 번호). 상태가 바뀌면 바로 쓰고, 값만 바뀌면 33ms에 한 번까지만 쓴다. 게임이 다른 입력 컴포넌트로 막은 동작도 기록될 수 있다.
   - 키 이름 기록을 켠 에디터에서는 `action` 대신 `key`(`W`, `LeftMouseButton` 등)가 있는 `input` 줄도 온다. `event`는 `pressed`, `released`, `canceled`(누른 채 포커스가 게임 밖으로 나감. 실제로 뗀 시각은 모른다). `value`, `player`는 없다.
 - `foreground`가 false면 에디터가 프레임을 스스로 낮췄을 수 있다.
-- `build`는 빌드 구성(`Development` 등), `pie`는 PIE 월드가 있는 동안만 true. `cvars`는 맵이 바뀌거나 앱이 나타날 때 다시 읽는다.
+- `build`는 빌드 구성(`Development` 등), `pie`는 PIE 월드가 있는 동안만 true, `editor`는 에디터 프로세스면 true(PIE가 끝나도 그대로라 에디터 기록과 패키지 게임을 이것으로 나눈다). `settings`는 기록 설정: `input_actions`(등록한 Input Action 수), `watched_values`(플레이어 값 이름 수), `gameplay_effects`, `hitch_ms`, `key_names`(이 에디터에서 키 이름 기록이 켜졌는지). 입력 줄이 없을 때 이유를 앱이 보일 수 있게 한다. `settings`와 `cvars`는 맵이 바뀌거나 앱이 나타날 때 다시 읽는다.
 - 쓰기는 백그라운드 스레드에서 250ms마다 묶어서 한다. 크래시 때는 `FCoreDelegates::OnHandleSystemError`에서 동기로 내려쓴다.
 
 ## 앱 없이도 동작하는 기능

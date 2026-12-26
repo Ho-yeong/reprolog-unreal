@@ -5,9 +5,11 @@
 #include "Misc/App.h"
 #include "Modules/ModuleManager.h"
 #include "ReprologBookmark.h"
+#include "ReprologEditorSettings.h"
 #include "ReprologKeyRecorder.h"
 #include "ReprologPackageCheck.h"
 #include "ReprologPlayFrom.h"
+#include "ReprologSession.h"
 #include "ReprologWriter.h"
 #include "SReprologBookmarks.h"
 #include "Styling/AppStyle.h"
@@ -30,6 +32,8 @@ public:
 		{
 			return;
 		}
+		// Read again whenever the session is built: at map changes and when the app appears.
+		SetReprologKeyNamesQuery([] { return GetDefault<UReprologEditorSettings>()->bRecordKeyNames; });
 		// The runtime module of this plugin loads first.
 		if (FReprologWriter* Writer = FReprologWriter::Get())
 		{
@@ -56,6 +60,7 @@ public:
 	{
 		FEditorDelegates::OnEditorInitialized.RemoveAll(this);
 		KeyRecorder.Reset();
+		SetReprologKeyNamesQuery(nullptr);
 		ReprologPlayFrom::Cancel();
 		UToolMenus::UnRegisterStartupCallback(this);
 		UToolMenus::UnregisterOwner(this);

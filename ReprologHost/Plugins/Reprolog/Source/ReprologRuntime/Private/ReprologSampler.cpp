@@ -7,6 +7,7 @@
 #include "Engine/World.h"
 #include "GameFramework/Pawn.h"
 #include "GameFramework/PlayerController.h"
+#include "GameFramework/WorldSettings.h"
 #include "HAL/PlatformTime.h"
 #include "Misc/App.h"
 #include "Misc/CoreDelegates.h"
@@ -134,6 +135,13 @@ void FReprologSampler::WriteSample(const UWorld& World, double FramesPerSecond) 
 		ReprologWorld::WriteFields(Json, World);
 		WriteFrameFields(Json, World);
 		Json.WriteValue(TEXT("paused"), World.IsPaused());
+		// Slow motion or fast forward. Written only when the game runs at another speed.
+		const AWorldSettings* WorldSettings = World.GetWorldSettings(false, false);
+		const float Dilation = WorldSettings ? WorldSettings->GetEffectiveTimeDilation() : 1.0f;
+		if (!FMath::IsNearlyEqual(Dilation, 1.0f))
+		{
+			ReprologWorld::WriteNumber(Json, TEXT("dilation"), Dilation, 3);
+		}
 		ReprologWorld::WriteNumber(Json, TEXT("fps"), FramesPerSecond, 1);
 		ReprologWorld::WriteNumber(Json, TEXT("worst_ms"), WorstFrameMs, 2);
 

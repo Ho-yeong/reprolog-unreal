@@ -59,6 +59,12 @@ public:
 	void AddEvent(EReprologEventKind Kind, TFunctionRef<void(FReprologJsonWriter&)> WriteFields);
 
 	/**
+	 * Writes a text field that the game sets, inside WriteFields. When the line would be longer than the app reads (4 KiB),
+	 * AddEvent calls WriteFields again with this text cut shorter, and adds "truncated": true.
+	 */
+	static void WriteText(FReprologJsonWriter& Json, const TCHAR* Name, const FString& Value);
+
+	/**
 	 * Writes the queued events on the calling thread and ends writing for good. Called while the process is crashing:
 	 * does not use the engine allocator, and gives up after a short wait when another thread holds a lock.
 	 */

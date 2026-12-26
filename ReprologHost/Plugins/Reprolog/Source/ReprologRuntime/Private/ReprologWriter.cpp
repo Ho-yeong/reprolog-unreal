@@ -2,6 +2,7 @@
 
 #include "ReprologWriter.h"
 
+#include "Containers/StringConv.h"
 #include "Dom/JsonObject.h"
 #include "HAL/Event.h"
 #include "HAL/FileManager.h"
@@ -22,8 +23,17 @@
 namespace
 {
 	constexpr int32 WriteBufferBytes = 64 * 1024;
-	constexpr int32 MaxEventBytes = 16 * 1024;
+	// The app drops longer lines. The common fields and the line end take less than MaxCommonBytes.
+	constexpr int32 MaxLineBytes = 4 * 1024;
+	constexpr int32 MaxCommonBytes = 128;
+	constexpr int32 MaxEventBytes = MaxLineBytes - MaxCommonBytes;
+	// Lengths, in UTF-16 units, that text is cut to, tried in turn until the event fits.
+	constexpr int32 CutTextLengths[] = { 1024, 256, 64 };
 	constexpr double CrashLockWaitSeconds = 0.25;
+
+	// Set by AddEvent while it builds an event again with shorter text.
+	thread_local int32 GTextLimit = MAX_int32;
+	thread_local bool GTextCut = false;
 
 	// Waits a limited time: the owner may be the thread that crashed.
 	bool TryLockFor(FCriticalSection& Lock, double Seconds)
@@ -121,14 +131,34 @@ void FReprologWriter::AddEvent(EReprologEventKind Kind, TFunctionRef<void(FRepro
 	FPendingEvent Event;
 	Event.Cycles = FPlatformTime::Cycles64();
 	Event.Kind = Kind;
-	const TSharedRef<FReprologJsonWriter> Json = TJsonWriterFactory<TCHAR, TCondensedJsonPrintPolicy<TCHAR>>::Create(&Event.Json);
-	Json->WriteObjectStart();
-	WriteFields(*Json);
-	Json->WriteObjectEnd();
-	Json->Close();
+	auto Build = [&Event, &WriteFields]
+	{
+		Event.Json.Reset();
+		GTextCut = false;
+		const TSharedRef<FReprologJsonWriter> Json = TJsonWriterFactory<TCHAR, TCondensedJsonPrintPolicy<TCHAR>>::Create(&Event.Json);
+		Json->WriteObjectStart();
+		WriteFields(*Json);
+		if (GTextCut)
+		{
+			Json->WriteValue(TEXT("truncated"), true);
+		}
+		Json->WriteObjectEnd();
+		Json->Close();
+	};
+	// UTF-8 needs at most three bytes for each UTF-16 unit, so most events need no count.
+	auto Fits = [&Event]
+	{
+		return Event.Json.Len() * 3 <= MaxEventBytes || FTCHARToUTF8(*Event.Json, Event.Json.Len()).Length() <= MaxEventBytes;
+	};
 
-	// UTF-8 needs at most three bytes for each UTF-16 unit.
-	if (Event.Json.Len() * 3 > MaxEventBytes)
+	Build();
+	for (int32 Index = 0; Index < UE_ARRAY_COUNT(CutTextLengths) && !Fits(); ++Index)
+	{
+		GTextLimit = CutTextLengths[Index];
+		Build();
+	}
+	GTextLimit = MAX_int32;
+	if (!Fits())
 	{
 		UE_LOG(LogReprolog, Warning, TEXT("An event of %d characters is too long and was not written."), Event.Json.Len());
 		return;
@@ -136,6 +166,23 @@ void FReprologWriter::AddEvent(EReprologEventKind Kind, TFunctionRef<void(FRepro
 
 	FScopeLock Lock(&PendingLock);
 	Pending.Add(MoveTemp(Event));
+}
+
+void FReprologWriter::WriteText(FReprologJsonWriter& Json, const TCHAR* Name, const FString& Value)
+{
+	if (Value.Len() <= GTextLimit)
+	{
+		Json.WriteValue(Name, Value);
+		return;
+	}
+	int32 Length = GTextLimit;
+	// Does not keep half of a character that takes two UTF-16 units.
+	if ((Value[Length - 1] & 0xFC00) == 0xD800)
+	{
+		--Length;
+	}
+	Json.WriteValue(Name, Value.Left(Length));
+	GTextCut = true;
 }
 
 uint32 FReprologWriter::Run()

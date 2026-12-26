@@ -169,9 +169,9 @@ bool FReprologRestoreAbilityTest::RunTest(const FString& Parameters)
 		UClass* SetClass = FindObject<UClass>(nullptr, TEXT("/Script/GameplayAbilities.AbilitySystemTestAttributeSet"));
 		// The attribute set, read the way the plugin reads it, without depending on Gameplay Abilities.
 		UObject* Set = nullptr;
-		UClass* AbilitySystemClass = FindObject<UClass>(nullptr, TEXT("/Script/GameplayAbilities.AbilitySystemComponent"));
-		UActorComponent* AbilitySystem = Pawn && AbilitySystemClass ? Pawn->FindComponentByClass(AbilitySystemClass) : nullptr;
-		const FArrayProperty* Sets = AbilitySystem ? FindFProperty<FArrayProperty>(AbilitySystemClass, TEXT("SpawnedAttributes")) : nullptr;
+		UClass* AbilitySystemType = FindObject<UClass>(nullptr, TEXT("/Script/GameplayAbilities.AbilitySystemComponent"));
+		UActorComponent* AbilitySystem = Pawn && AbilitySystemType ? Pawn->FindComponentByClass(AbilitySystemType) : nullptr;
+		const FArrayProperty* Sets = AbilitySystem ? FindFProperty<FArrayProperty>(AbilitySystemType, TEXT("SpawnedAttributes")) : nullptr;
 		if (const FObjectPropertyBase* SetProperty = Sets ? CastField<FObjectPropertyBase>(Sets->Inner) : nullptr)
 		{
 			FScriptArrayHelper_InContainer Array(Sets, AbilitySystem);

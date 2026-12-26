@@ -18,8 +18,8 @@ namespace
 		Writer.AddEvent(EReprologEventKind::Engine, [&](FReprologJsonWriter& Json)
 		{
 			Json.WriteValue(TEXT("type"), Type);
-			Json.WriteValue(NameField, Name);
-			Json.WriteValue(TEXT("value"), Value);
+			FReprologWriter::WriteText(Json, NameField, Name);
+			FReprologWriter::WriteText(Json, TEXT("value"), Value);
 #if WITH_EDITOR
 			if (UE::GetPlayInEditorID() != INDEX_NONE)
 			{

@@ -2,6 +2,7 @@
 
 #include "ReprologSession.h"
 
+#include "CoreGlobals.h"
 #include "GeneralProjectSettings.h"
 #include "HAL/IConsoleManager.h"
 #include "HAL/PlatformProcess.h"
@@ -9,10 +10,13 @@
 #include "Interfaces/IPluginManager.h"
 #include "Misc/App.h"
 #include "Misc/EngineVersion.h"
+#include "ReprologSettings.h"
 #include "ReprologWriter.h"
 
 namespace
 {
+	TFunction<bool()> GKeyNamesQuery;
+
 	// Kinds of information this version of the plugin writes.
 	const TCHAR* const SessionFeatures[] = { TEXT("map"), TEXT("streaming"), TEXT("sample"), TEXT("hitch"), TEXT("input"), TEXT("event"), TEXT("context"), TEXT("value"), TEXT("gameplay_effect"), TEXT("bookmark"),
 #if WITH_EDITOR
@@ -42,6 +46,13 @@ FString BuildReprologSessionJson(bool bPlayInEditor)
 	Json->WriteValue(TEXT("version"), Plugin ? Plugin->GetDescriptor().VersionName : FString());
 	Json->WriteObjectEnd();
 	Json->WriteValue(TEXT("engine"), FEngineVersion::Current().ToString());
+	Json->WriteValue(TEXT("engine_family"), TEXT("unreal"));
+	// Positions are in centimeters with Z up, in a left-handed frame.
+	Json->WriteObjectStart(TEXT("space"));
+	Json->WriteValue(TEXT("unit"), TEXT("cm"));
+	Json->WriteValue(TEXT("up"), TEXT("z"));
+	Json->WriteValue(TEXT("handed"), TEXT("left"));
+	Json->WriteObjectEnd();
 	Json->WriteObjectStart(TEXT("project"));
 	Json->WriteValue(TEXT("name"), FString(FApp::GetProjectName()));
 	Json->WriteValue(TEXT("id"), GetDefault<UGeneralProjectSettings>()->ProjectID.ToString());
@@ -50,6 +61,16 @@ FString BuildReprologSessionJson(bool bPlayInEditor)
 	Json->WriteValue(TEXT("qpc_freq"), static_cast<int64>(FMath::RoundToInt64(1.0 / FPlatformTime::GetSecondsPerCycle64())));
 	Json->WriteValue(TEXT("build"), FString(LexToString(FApp::GetBuildConfiguration())));
 	Json->WriteValue(TEXT("pie"), bPlayInEditor);
+	Json->WriteValue(TEXT("editor"), static_cast<bool>(GIsEditor));
+	// Lets the app tell an empty record from one that was not set up.
+	const UReprologSettings& Settings = *GetDefault<UReprologSettings>();
+	Json->WriteObjectStart(TEXT("settings"));
+	Json->WriteValue(TEXT("input_actions"), Settings.RecordedInputActions.Num());
+	Json->WriteValue(TEXT("watched_values"), Settings.WatchedPlayerValues.Num());
+	Json->WriteValue(TEXT("gameplay_effects"), Settings.bLogGameplayEffects);
+	Json->WriteValue(TEXT("hitch_ms"), Settings.HitchThresholdMs);
+	Json->WriteValue(TEXT("key_names"), GKeyNamesQuery && GKeyNamesQuery());
+	Json->WriteObjectEnd();
 	Json->WriteArrayStart(TEXT("features"));
 	for (const TCHAR* Feature : SessionFeatures)
 	{
@@ -68,4 +89,9 @@ FString BuildReprologSessionJson(bool bPlayInEditor)
 	Json->WriteObjectEnd();
 	Json->Close();
 	return Text;
+}
+
+void SetReprologKeyNamesQuery(TFunction<bool()> Query)
+{
+	GKeyNamesQuery = MoveTemp(Query);
 }
